@@ -1,0 +1,202 @@
+/* Мобильная версия EventFlow: отдельный слой поверх global.css.
+   Подключается последним и меняет только узкие экраны. */
+
+.page-head {
+  align-items: flex-end;
+}
+
+/* ── Планшет (760–1080): герой и заголовки не «распирают», сетки остаются 2 ∕ 3. ── */
+@media (min-width: 721px) and (max-width: 1080px) {
+  .hero h1 {
+    font-size: clamp(32px, 5.4vw, 46px);
+  }
+  .hero-lead {
+    font-size: 16px;
+  }
+  .section-head h2 {
+    font-size: 24px;
+  }
+  .event-card-title,
+  .slot-title {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 720px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  .container {
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+  }
+
+  .page {
+    padding: 18px 0 calc(64px + env(safe-area-inset-bottom));
+  }
+
+  .topbar {
+    min-width: 0;
+  }
+
+  .page-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .page-head > div {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .page-head .row {
+    justify-content: flex-start;
+  }
+
+  .page-head h1 {
+    font-size: clamp(24px, 7.5vw, 32px);
+    overflow-wrap: anywhere;
+  }
+
+  .event-meta {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .event-meta .badge {
+    white-space: normal;
+  }
+
+  .tabs {
+    padding: 4px;
+    overflow-x: auto;
+  }
+
+  .tab {
+    padding: 8px 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  /* Строки действий целиком вниз на телефоне — не съезжают за край. */
+  .row > * {
+    min-width: 0;
+  }
+
+  .quick-checkin .row > .input {
+    flex: 1 1 100%;
+  }
+
+  .quick-checkin .row > .btn {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .checkin-camera {
+    aspect-ratio: 3 / 4;
+  }
+
+  .enroll-bar {
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .enroll-bar > .btn {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .enroll-bar > .grow {
+    display: none;
+  }
+
+  .slot-title,
+  .event-card-title,
+  .strong {
+    overflow-wrap: anywhere;
+  }
+
+  .table-wrap {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Герой лендинга — компактнее на телефоне. */
+  .hero {
+    padding: 22px 16px;
+  }
+
+  .btn {
+    font-size: 13.5px;
+    padding: 9px 15px;
+  }
+
+  .btn-lg {
+    padding: 12px 20px;
+    font-size: 14.5px;
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar {
+    padding: 9px 12px;
+  }
+
+  .badge {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 640px) {
+  .theme-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .theme-card {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 3px;
+    align-items: center;
+    padding: 10px 12px;
+  }
+
+  .theme-swatch {
+    grid-row: span 2;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+
+  .theme-name {
+    font-size: 14px;
+  }
+
+  .theme-hint {
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+}
+
+@media (max-width: 900px) {
+  .sidebar,
+  .topbar,
+  .mobile-menu,
+  .glass,
+  .modal-backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .glass {
+    background: color-mix(in srgb, var(--bg-soft) 92%, transparent);
+  }
+}

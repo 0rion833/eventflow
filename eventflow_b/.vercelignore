@@ -1,0 +1,15 @@
+.venv/
+.venv313/
+front/node_modules/
+front/dist/
+data/
+tests/
+docs/
+presentation-screens/
+.demo_render/
+static/uploads/
+*.zip
+*.log
+*.pyc
+__pycache__/
+.env

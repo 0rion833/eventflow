@@ -1,0 +1,10 @@
+/* Tailwind CSS v4 — подключается перед пользовательскими стилями.
+ *
+ * Включаем только тему и утилиты, но НЕ preflight (сброс элементов):
+ * существующая дизайн-система (global.css) живёт дальше без изменений.
+ * Обычные (unlayered) классы global.css выигрывают у слоёных утилит Tailwind,
+ * поэтому старый вид сохраняется, а новые утилитарные классы становятся доступны.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);

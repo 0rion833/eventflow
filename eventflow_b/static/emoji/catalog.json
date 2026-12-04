@@ -1,0 +1,245 @@
+{
+  "count": 30,
+  "emoji": [
+    {
+      "code": "alien-monster",
+      "char": "👾",
+      "name": "Инопланетный монстр",
+      "animation": "float",
+      "github_style": ":alien-monster:",
+      "file": "alien-monster.svg"
+    },
+    {
+      "code": "alien",
+      "char": "👽",
+      "name": "Пришелец",
+      "animation": "float",
+      "github_style": ":alien:",
+      "file": "alien.svg"
+    },
+    {
+      "code": "eyes",
+      "char": "👀",
+      "name": "Глаза",
+      "animation": "wiggle",
+      "github_style": ":eyes:",
+      "file": "eyes.svg"
+    },
+    {
+      "code": "grinning",
+      "char": "😀",
+      "name": "Улыбка",
+      "animation": "bounce",
+      "github_style": ":grinning:",
+      "file": "grinning.svg"
+    },
+    {
+      "code": "grin",
+      "char": "😁",
+      "name": "Широкая улыбка",
+      "animation": "bounce",
+      "github_style": ":grin:",
+      "file": "grin.svg"
+    },
+    {
+      "code": "heart-eyes",
+      "char": "😍",
+      "name": "Влюблённые глаза",
+      "animation": "pulse",
+      "github_style": ":heart-eyes:",
+      "file": "heart-eyes.svg"
+    },
+    {
+      "code": "kissing-heart",
+      "char": "😘",
+      "name": "Воздушный поцелуй",
+      "animation": "pulse",
+      "github_style": ":kissing-heart:",
+      "file": "kissing-heart.svg"
+    },
+    {
+      "code": "smiling-hearts",
+      "char": "🥰",
+      "name": "С сердечками",
+      "animation": "pulse",
+      "github_style": ":smiling-hearts:",
+      "file": "smiling-hearts.svg"
+    },
+    {
+      "code": "money-mouth",
+      "char": "🤑",
+      "name": "Денежное лицо",
+      "animation": "bounce",
+      "github_style": ":money-mouth:",
+      "file": "money-mouth.svg"
+    },
+    {
+      "code": "loudspeaker",
+      "char": "📢",
+      "name": "Громкоговоритель",
+      "animation": "pulse",
+      "github_style": ":loudspeaker:",
+      "file": "loudspeaker.svg"
+    },
+    {
+      "code": "musical-note",
+      "char": "🎵",
+      "name": "Нота",
+      "animation": "float",
+      "github_style": ":musical-note:",
+      "file": "musical-note.svg"
+    },
+    {
+      "code": "notes",
+      "char": "🎶",
+      "name": "Ноты",
+      "animation": "float",
+      "github_style": ":notes:",
+      "file": "notes.svg"
+    },
+    {
+      "code": "microphone",
+      "char": "🎤",
+      "name": "Микрофон",
+      "animation": "wiggle",
+      "github_style": ":microphone:",
+      "file": "microphone.svg"
+    },
+    {
+      "code": "heart",
+      "char": "❤️",
+      "name": "Сердце",
+      "animation": "pulse",
+      "github_style": ":heart:",
+      "file": "heart.svg"
+    },
+    {
+      "code": "sparkles",
+      "char": "✨",
+      "name": "Искры",
+      "animation": "pulse",
+      "github_style": ":sparkles:",
+      "file": "sparkles.svg"
+    },
+    {
+      "code": "tada",
+      "char": "🎉",
+      "name": "Праздник",
+      "animation": "bounce",
+      "github_style": ":tada:",
+      "file": "tada.svg"
+    },
+    {
+      "code": "fire",
+      "char": "🔥",
+      "name": "Огонь",
+      "animation": "wiggle",
+      "github_style": ":fire:",
+      "file": "fire.svg"
+    },
+    {
+      "code": "rocket",
+      "char": "🚀",
+      "name": "Ракета",
+      "animation": "float",
+      "github_style": ":rocket:",
+      "file": "rocket.svg"
+    },
+    {
+      "code": "thumbsup",
+      "char": "👍",
+      "name": "Класс",
+      "animation": "bounce",
+      "github_style": ":thumbsup:",
+      "file": "thumbsup.svg"
+    },
+    {
+      "code": "clap",
+      "char": "👏",
+      "name": "Аплодисменты",
+      "animation": "wiggle",
+      "github_style": ":clap:",
+      "file": "clap.svg"
+    },
+    {
+      "code": "trophy",
+      "char": "🏆",
+      "name": "Кубок",
+      "animation": "pulse",
+      "github_style": ":trophy:",
+      "file": "trophy.svg"
+    },
+    {
+      "code": "calendar",
+      "char": "📅",
+      "name": "Календарь",
+      "animation": "float",
+      "github_style": ":calendar:",
+      "file": "calendar.svg"
+    },
+    {
+      "code": "pin",
+      "char": "📍",
+      "name": "Место",
+      "animation": "bounce",
+      "github_style": ":pin:",
+      "file": "pin.svg"
+    },
+    {
+      "code": "star",
+      "char": "⭐",
+      "name": "Звезда",
+      "animation": "spin",
+      "github_style": ":star:",
+      "file": "star.svg"
+    },
+    {
+      "code": "zap",
+      "char": "⚡",
+      "name": "Молния",
+      "animation": "wiggle",
+      "github_style": ":zap:",
+      "file": "zap.svg"
+    },
+    {
+      "code": "wave",
+      "char": "👋",
+      "name": "Привет",
+      "animation": "wiggle",
+      "github_style": ":wave:",
+      "file": "wave.svg"
+    },
+    {
+      "code": "thinking",
+      "char": "🤔",
+      "name": "Размышление",
+      "animation": "pulse",
+      "github_style": ":thinking:",
+      "file": "thinking.svg"
+    },
+    {
+      "code": "ok-hand",
+      "char": "👌",
+      "name": "Окей",
+      "animation": "bounce",
+      "github_style": ":ok-hand:",
+      "file": "ok-hand.svg"
+    },
+    {
+      "code": "coffee",
+      "char": "☕",
+      "name": "Кофе",
+      "animation": "float",
+      "github_style": ":coffee:",
+      "file": "coffee.svg"
+    },
+    {
+      "code": "pizza",
+      "char": "🍕",
+      "name": "Пицца",
+      "animation": "bounce",
+      "github_style": ":pizza:",
+      "file": "pizza.svg"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+# Контекст сборки: всё, что не нужно образу и/или содержит локальные секреты.
+.venv
+.venv313
+__pycache__
+**/__pycache__
+*.pyc
+.pytest_cache
+
+front/node_modules
+front/dist
+front/tsconfig.tsbuildinfo
+
+data
+static/uploads
+
+.env
+*.log
+*.mp4
+
+.git
+.gitignore
+tests
+docs
+scripts
+presentation-screens
+.demo_render

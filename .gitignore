@@ -1,0 +1,88 @@
+# ─────────────────────────────────────────────────────────────
+# EventFlow — корневой .gitignore
+# В репозиторий попадают только front/ и eventflow_b/.
+# ─────────────────────────────────────────────────────────────
+
+# ОС и мусор редакторов
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# Мусор в корне проекта (черновики, тесты записи, архивы, доки)
+/*.zip
+/*.docx
+/*.pdf
+/*.mjs
+/*.cjs
+/.dsh_write_test.txt
+/ыыы
+/.office-verify/
+
+# Архивы и тяжёлые артефакты внутри подпапок
+*.zip
+*.7z
+*.rar
+*.tar.gz
+presentation-screens/
+.demo_render/
+*.docx
+
+# Секреты — никогда
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+Backup-codes-*.txt
+secrets.*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.venv*/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+build/
+*.spec
+
+# Node / фронтенд
+node_modules/
+dist/
+front/dist/
+eventflow_b/front/dist/
+.vite/
+.vercel/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+
+# Данные и рантайм
+data/*.db
+*.db-shm
+*.db-wal
+data/*.log
+*.sqlite
+*.sqlite3
+/.tmp/
+*.log
+
+# Загрузки пользователей и артефакты тестов (аватары и т.п.)
+**/static/uploads/
+
+# Локальные заметки, черновики и скриншоты в корне
+/AGENTS.md
+/*.ics
+/*.txt
+/img.jpg
+/ss/

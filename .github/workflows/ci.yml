@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend · pytest
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: eventflow_b
+    env:
+      SECRET_KEY: ci-secret-key-0123456789abcdefghijklmnopqrstuvwxyz
+      ORGANIZER_INVITE_CODE: eventflow-admin-2026
+      DATABASE_URL: sqlite:///data/test_eventflow.db
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: eventflow_b/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Prepare data dir
+        run: mkdir -p data
+
+      - name: Run tests
+        run: python -m pytest tests -q
+
+  frontend:
+    name: Frontend · build + vitest
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: eventflow_b/front
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: eventflow_b/front/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (tsc + vite)
+        run: npm run build
+
+      - name: Unit tests (vitest)
+        run: npm test
