@@ -16,7 +16,7 @@ from app.main import app as _app  # noqa: E402
 
 
 async def app(scope, receive, send):
-    if scope["type"] == "http" and b"__probe" in scope.get("query_string", b""):
+    if scope["type"] == "http" and scope.get("path") == "/api/index":
         info = {
             "path": scope.get("path"),
             "root_path": scope.get("root_path"),
