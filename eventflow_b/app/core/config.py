@@ -70,6 +70,41 @@ class Settings(BaseSettings):
     local_admin_port: int = 12000
 
     @property
+    def sqlalchemy_url(self) -> str:
+        """DSN для SQLAlchemy.
+
+        Хостинги (Neon, Vercel Postgres) дают ссылку вида
+        postgresql://user:pass@host/db?sslmode=require — это формат libpq.
+        SQLAlchemy по умолчанию взял бы psycopg2, которого нет в зависимостях,
+        а pg8000 не понимает sslmode/channel_binding. Поэтому переводим ссылку
+        на драйвер pg8000, а libpq-параметры отбрасываем: SSL включается
+        отдельно через connect_args (см. app/db/session.py).
+        """
+        url = self.database_url
+        if url.startswith("sqlite"):
+            return url
+        if url.startswith("postgres://"):
+            url = "postgresql+pg8000://" + url[len("postgres://") :]
+        elif url.startswith("postgresql://"):
+            url = "postgresql+pg8000://" + url[len("postgresql://") :]
+        if "postgresql+pg8000://" in url and "?" in url:
+            base, _, query = url.partition("?")
+            kept = [
+                part
+                for part in query.split("&")
+                if part and not part.startswith(("sslmode=", "channel_binding="))
+            ]
+            url = base + ("?" + "&".join(kept) if kept else "")
+        return url
+
+    @property
+    def db_uses_ssl(self) -> bool:
+        """Нужен ли TLS при подключении к PostgreSQL (облачные базы требуют)."""
+        if self.database_url.startswith("sqlite"):
+            return False
+        return "sslmode=" in self.database_url or "neon.tech" in self.database_url
+
+    @property
     def uses_default_secret(self) -> bool:
         return self.secret_key == DEFAULT_SECRET_KEY or len(self.secret_key) < MIN_SECRET_LEN
 

@@ -13,6 +13,7 @@
 
 import logging
 import re
+import ssl
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
@@ -31,7 +32,8 @@ if _is_sqlite:
     # timeout — сколько ждать освобождения файловой блокировки.
     _connect_args = {"check_same_thread": False, "timeout": _SQLITE_TIMEOUT_S}
 else:
-    _connect_args = {}
+    # pg8000 сам TLS не включает: для облачных баз (Neon и подобных) передаём контекст.
+    _connect_args = {"ssl_context": ssl.create_default_context()} if settings.db_uses_ssl else {}
     _engine_kwargs.update(
         pool_size=10,
         max_overflow=20,
@@ -39,7 +41,7 @@ else:
         pool_recycle=1800,
     )
 
-engine = create_engine(settings.database_url, connect_args=_connect_args, **_engine_kwargs)
+engine = create_engine(settings.sqlalchemy_url, connect_args=_connect_args, **_engine_kwargs)
 
 
 if _is_sqlite:

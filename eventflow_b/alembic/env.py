@@ -1,9 +1,10 @@
 """Alembic env.py — миграции БД EventFlow."""
 
 from logging.config import fileConfig
+import ssl
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import create_engine, pool
 
 from app.core.config import settings
 from app.db.base import Base
@@ -24,7 +25,7 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option("sqlalchemy.url", settings.database_url)
+config.set_main_option("sqlalchemy.url", settings.sqlalchemy_url.replace("%", "%%"))
 
 target_metadata = Base.metadata
 
@@ -42,9 +43,12 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
+    connect_args = (
+        {"ssl_context": ssl.create_default_context()} if settings.db_uses_ssl else {}
+    )
+    connectable = create_engine(
+        settings.sqlalchemy_url,
+        connect_args=connect_args,
         poolclass=pool.NullPool,
     )
     with connectable.connect() as connection:
