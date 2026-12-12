@@ -12,13 +12,15 @@
 
 import json
 import logging
+import os
 import re
+import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
@@ -231,6 +233,90 @@ def health():
 def health_alias():
     """Короткие алиасы для внешних healthcheck'ов (по /health ходят мониторинг/прокси)."""
     return {"status": "ok", "app": "eventflow", "version": app.version}
+
+
+@app.post("/api/v1/bootstrap", include_in_schema=False)
+def bootstrap_schema(x_bootstrap_token: str | None = Header(default=None)):
+    """Одноразовое применение DDL в production (закрыто BOOTSTRAP_TOKEN)."""
+    expected = os.getenv("BOOTSTRAP_TOKEN", "")
+    if (
+        not expected
+        or x_bootstrap_token is None
+        or not secrets.compare_digest(expected, x_bootstrap_token)
+    ):
+        raise HTTPException(status_code=404)
+
+    from sqlalchemy import text
+
+    from app.db.session import engine
+
+    statements = (
+        "ALTER TABLE events ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION",
+        "ALTER TABLE events ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION",
+        """
+        CREATE TABLE IF NOT EXISTS location_pings (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+            latitude DOUBLE PRECISION NOT NULL,
+            longitude DOUBLE PRECISION NOT NULL,
+            accuracy DOUBLE PRECISION,
+            created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS ix_location_pings_user_id ON location_pings (user_id)",
+        "CREATE INDEX IF NOT EXISTS ix_location_pings_event_id ON location_pings (event_id)",
+        "CREATE INDEX IF NOT EXISTS ix_location_pings_event_created ON location_pings (event_id, created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_location_pings_user_event ON location_pings (user_id, event_id)",
+        """
+        CREATE TABLE IF NOT EXISTS user_locations (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            latitude DOUBLE PRECISION NOT NULL,
+            longitude DOUBLE PRECISION NOT NULL,
+            accuracy DOUBLE PRECISION,
+            updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+            CONSTRAINT uq_user_locations_user UNIQUE (user_id)
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS ix_user_locations_user_id ON user_locations (user_id)",
+        """
+        CREATE TABLE IF NOT EXISTS chat_threads (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            event_id INTEGER REFERENCES events(id) ON DELETE CASCADE,
+            title VARCHAR(120) NOT NULL,
+            created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+            updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
+            CONSTRAINT uq_chat_threads_user_event UNIQUE (user_id, event_id)
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS ix_chat_threads_user_id ON chat_threads (user_id)",
+        "CREATE INDEX IF NOT EXISTS ix_chat_threads_event_id ON chat_threads (event_id)",
+        "CREATE INDEX IF NOT EXISTS ix_chat_threads_user_updated ON chat_threads (user_id, updated_at)",
+        """
+        CREATE TABLE IF NOT EXISTS chat_messages (
+            id SERIAL PRIMARY KEY,
+            thread_id INTEGER NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+            role VARCHAR(16) NOT NULL,
+            content TEXT NOT NULL,
+            source VARCHAR(16) NOT NULL,
+            created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+            CONSTRAINT ck_chat_messages_role CHECK (role IN ('user', 'assistant'))
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS ix_chat_messages_thread_id ON chat_messages (thread_id)",
+        "CREATE INDEX IF NOT EXISTS ix_chat_messages_thread_created ON chat_messages (thread_id, created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_events_published_start ON events (is_published, starts_at)",
+        "CREATE INDEX IF NOT EXISTS ix_events_organizer_start ON events (organizer_id, starts_at)",
+        "CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL)",
+        "DELETE FROM alembic_version",
+        "INSERT INTO alembic_version (version_num) VALUES ('b2e4f6a8c0d1')",
+    )
+    with engine.begin() as connection:
+        for statement in statements:
+            connection.execute(text(statement))
+    return {"ok": True, "revision": "b2e4f6a8c0d1"}
 
 
 @app.get("/openapi.js", include_in_schema=False)

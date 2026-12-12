@@ -21,3 +21,8 @@ front_redesign_v1/
 # не коммитим личные секреты (резервные коды, ключи)
 Backup-codes-*.txt
 *.pem
+
+.vercel
+.env
+.env.*
+!.env.example
