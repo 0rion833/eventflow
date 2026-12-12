@@ -1,4 +1,4 @@
-// Панель организатора: свои мероприятия и создание нового события.
+﻿// Панель организатора: свои мероприятия и создание нового события.
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -154,9 +154,9 @@ function EventRow({ event, onChanged }: { event: EventItem; onChanged: () => Pro
 
   return (
     <div className="card" style={{ padding: 18 }}>
-      <div className="row between" style={{ alignItems: "flex-start", gap: 16 }}>
+      <div className="row between admin-event-row" style={{ alignItems: "flex-start", gap: 16 }}>
         <div style={{ minWidth: 0 }}>
-          <div className="row" style={{ gap: 8, marginBottom: 6 }}>
+          <div className="row admin-event-badges" style={{ gap: 8, marginBottom: 6 }}>
             <span className="badge badge-accent">
               <IconCalendar size={11} /> {dateRange(event.starts_at, event.ends_at)}
             </span>
@@ -178,7 +178,7 @@ function EventRow({ event, onChanged }: { event: EventItem; onChanged: () => Pro
           </div>
         </div>
 
-        <div className="row" style={{ gap: 6 }}>
+        <div className="row admin-event-actions" style={{ gap: 6 }}>
           {canPublish ? (
             <button className="btn btn-ghost btn-sm" onClick={() => void togglePublish()}>
               {event.is_published ? "Снять" : "Опубликовать"}
@@ -219,21 +219,35 @@ function CreateEventModal({
 }) {
   const toast = useToast();
   const { user } = useAuth();
-  const today = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const dateStr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  const toLocalInput = (date: Date) => {
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+  const minStartDate = new Date(Date.now() + 60_000);
+  minStartDate.setSeconds(0, 0);
+  const defaultStart = new Date(minStartDate.getTime() + 60 * 60 * 1000);
+  const defaultEnd = new Date(defaultStart.getTime() + 8 * 60 * 60 * 1000);
+  const minStartAt = toLocalInput(minStartDate);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [address, setAddress] = useState("");
-  const [startsAt, setStartsAt] = useState(`${dateStr}T10:00`);
-  const [endsAt, setEndsAt] = useState(`${dateStr}T18:00`);
+  const [startsAt, setStartsAt] = useState(() => toLocalInput(defaultStart));
+  const [endsAt, setEndsAt] = useState(() => toLocalInput(defaultEnd));
   const [published, setPublished] = useState(true);
   const [scale, setScale] = useState<EventScale>("small");
   const [busy, setBusy] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (new Date(startsAt).getTime() < Date.now()) {
+      toast.error("Начало мероприятия должно быть в будущем.");
+      return;
+    }
+    if (new Date(endsAt).getTime() <= new Date(startsAt).getTime()) {
+      toast.error("Окончание должно быть позже начала.");
+      return;
+    }
     setBusy(true);
     try {
       await api.createEvent({
@@ -300,10 +314,30 @@ function CreateEventModal({
         </Field>
         <div className="field-row">
           <Field label="Начало">
-            <input className="input" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} required />
+            <input
+              className="input"
+              type="datetime-local"
+              value={startsAt}
+              min={minStartAt}
+              onChange={(e) => {
+                const next = e.target.value;
+                setStartsAt(next);
+                setEndsAt((current) => current <= next
+                  ? toLocalInput(new Date(new Date(next).getTime() + 60 * 60 * 1000))
+                  : current);
+              }}
+              required
+            />
           </Field>
           <Field label="Окончание">
-            <input className="input" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} required />
+            <input
+              className="input"
+              type="datetime-local"
+              value={endsAt}
+              min={toLocalInput(new Date(new Date(startsAt).getTime() + 60_000))}
+              onChange={(e) => setEndsAt(e.target.value)}
+              required
+            />
           </Field>
         </div>
         <label className="checkbox" style={{ marginBottom: 16 }}>
@@ -328,3 +362,4 @@ function CreateEventModal({
     </Modal>
   );
 }
+

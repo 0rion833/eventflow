@@ -8,7 +8,6 @@ import type { Comment } from "../api/types";
 import { LIGHT_EMOJI } from "../api/types";
 import { useAuth } from "../state/AuthContext";
 import { useToast } from "../state/ToastContext";
-import { emojify } from "../lib/emojify";
 import { animatedEmojiUrl, fallbackEmojiUrl, splitByEmoji } from "../lib/emoji";
 import { EmojiGlyph } from "./EmojiPicker";
 import { IconTrash } from "./Icons";
@@ -114,11 +113,6 @@ export function Comments({
     };
   }, [load]);
 
-  const changeText = (value: string) => {
-    // Моментальная замена: пользователь видит эмодзи ещё до отправки.
-    setText(emojify(value));
-  };
-
   const insertEmoji = (char: string) => {
     const input = inputRef.current;
     if (!input) {
@@ -184,8 +178,8 @@ export function Comments({
               ref={inputRef}
               className="input"
               value={text}
-              onChange={(e) => changeText(e.target.value)}
-              placeholder="Напишите пару слов… «огонь» само станет 🔥"
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Напишите комментарий…"
               maxLength={2000}
               aria-label="Текст комментария"
             />

@@ -139,6 +139,8 @@ export interface EventItem {
   title: string;
   description?: string | null;
   address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   maps_url?: string | null;
   starts_at: string;
   ends_at: string;
@@ -414,4 +416,107 @@ export interface CheckInResult {
     username: string;
     avatar_url?: string | null;
   } | null;
+}
+
+// ── ИИ-помощник (чат) ──────────────────────────────────────────────────
+// Ответ бекенда: source честно говорит, кто ответил — модель (model) или
+// офлайн-режим по данным БД (fallback).
+export type ChatSource = "model" | "fallback";
+
+export interface ChatAction {
+  kind: "open_event" | "open_program" | "create_event" | "open_schedule" | "open_admin";
+  label: string;
+  event_id?: number | null;
+  url?: string | null;
+}
+
+export interface ChatMessage {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  source: string;
+  created_at: string;
+}
+
+export interface ChatReply {
+  thread_id?: number | null;
+  message?: ChatMessage | null;
+  answer: string;
+  source: ChatSource;
+  actions: ChatAction[];
+  role: string;
+  model?: string | null;
+  elapsed_ms: number;
+}
+
+export interface ChatHistory {
+  thread_id?: number | null;
+  event_id?: number | null;
+  messages: ChatMessage[];
+  total: number;
+}
+
+export interface ChatStatus {
+  enabled: boolean;
+  model?: string | null;
+  mode: ChatSource;
+  rate_limit_per_minute: number;
+  daily_limit: number;
+  role: string;
+  suggestions: string[];
+}
+
+// ── Геопозиция участников (только по согласию) ─────────────────────────
+export interface LocationShareResult {
+  event_id: number;
+  latitude: number;
+  longitude: number;
+  accuracy: number | null;
+  created_at: string;
+  distance_km: number | null;
+  event_latitude: number | null;
+  event_longitude: number | null;
+}
+
+export interface ParticipantLocation {
+  user_id: number;
+  public_id?: string | null;
+  full_name: string;
+  username: string;
+  latitude: number;
+  longitude: number;
+  accuracy: number | null;
+  created_at: string;
+  distance_km: number | null;
+}
+
+export interface EventLocations {
+  event_id: number;
+  latitude: number | null;
+  longitude: number | null;
+  retention_days: number;
+  items: ParticipantLocation[];
+}
+
+export interface MyLocation {
+  latitude: number;
+  longitude: number;
+  accuracy: number | null;
+  updated_at: string;
+}
+
+export interface NearbyEventItem {
+  id: number;
+  title: string;
+  address: string | null;
+  starts_at: string;
+  ends_at: string;
+  url: string;
+  distance_km: number;
+}
+
+export interface NearbyEvents {
+  origin_latitude: number;
+  origin_longitude: number;
+  items: NearbyEventItem[];
 }

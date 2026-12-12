@@ -1,4 +1,4 @@
-"""Эмодзи: каталог для пикера, анимированные картинки, zip-пак и реакции.
+﻿"""Эмодзи: каталог для пикера, анимированные картинки, zip-пак и реакции.
 
 Пикер на фронте: GET /api/v1/emoji → список [char, code, svg_url].
 Кнопка рядом с полем ввода берёт отсюда же — сервер ничего не навязывает.
@@ -159,11 +159,11 @@ def add_reaction(
     _visible_activity_or_404(db, activity_id, user, access_token)
     item = emoji_service.resolve(emoji)
     if item is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Такого эмодзи нет в каталоге")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Такого эмодзи нет в каталоге")
     char = _reaction_char(item)
     if char is None:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
             f"Для реакций доступны только: {' '.join(REACTION_EMOJI)}",
         )
 
@@ -194,11 +194,11 @@ def remove_reaction(
     _visible_activity_or_404(db, activity_id, user, access_token)
     item = emoji_service.resolve(emoji)
     if item is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Такого эмодзи нет в каталоге")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Такого эмодзи нет в каталоге")
     char = _reaction_char(item)
     if char is None:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
             f"Для реакций доступны только: {' '.join(REACTION_EMOJI)}",
         )
     row = db.scalar(select(Reaction).where(

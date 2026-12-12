@@ -12,12 +12,15 @@
 
 import json
 import logging
+import re
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -49,6 +52,21 @@ except OSError:
 # JSON серверу не нужны, а разбор такого тела съел бы всю память.
 MAX_BODY_BYTES = 1 * 1024 * 1024  # 1 МиБ
 
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    """Закрыть переиспользуемый клиент ИИ (httpx) при остановке приложения."""
+    try:
+        yield
+    finally:
+        try:
+            from app.services.chat_service import close_client
+
+            await close_client()
+        except Exception:  # noqa: BLE001 — при остановке не должны падать
+            pass
+
+
 app = FastAPI(
     title="EventFlow API",
     description=(
@@ -59,6 +77,7 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
     openapi_url="/openapi.json",
+    lifespan=_lifespan,
 )
 
 app.add_middleware(
@@ -68,6 +87,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Сжатие JSON/HTML/JS: 450 КБ бандл и списки мероприятий уходят в 3–5 раз меньше.
+app.add_middleware(GZipMiddleware, minimum_size=700)
 
 app.include_router(api_router)
 
@@ -105,6 +127,11 @@ if _STATIC_DIR.is_dir():
 # Ассеты сборки vite лежат в front/dist/assets.
 if (_FRONT_DIST / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=str(_FRONT_DIST / "assets")), name="assets")
+
+# Публичные ассеты vite (front/public → front/dist): пиксельный енот Никита и
+# другие картинки. Без монтирования /nikita картинки енота отдавали 404.
+if (_FRONT_DIST / "nikita").is_dir():
+    app.mount("/nikita", StaticFiles(directory=str(_FRONT_DIST / "nikita")), name="nikita")
 
 
 @app.middleware("http")
@@ -149,6 +176,32 @@ async def security_headers(request: Request, call_next):
     if request.url.path.startswith("/api/"):
         # Ответы API содержат персональные данные — кешировать их нельзя.
         headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
+_HASHED_ASSET = re.compile(r"-[A-Za-z0-9_]{8,}\.(?:js|css)$")
+
+
+@app.middleware("http")
+async def cache_static(request: Request, call_next):
+    """Кэширование статики SPA: хешированные файлы — на год, остальное — на сутки.
+
+    Vite добавляет хеш в имя (`index-BDbXTX6Z.js`), поэтому такие файлы можно
+    смело отдавать `immutable`: при новой сборке имя изменится, и браузер
+    скачает свежий файл. Это убирает повторную загрузку 450 КБ при переходах.
+    """
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith(("/assets/", "/nikita/")):
+        if _HASHED_ASSET.search(path):
+            response.headers.setdefault(
+                "Cache-Control", "public, max-age=31536000, immutable"
+            )
+        else:
+            response.headers.setdefault("Cache-Control", "public, max-age=86400")
+    elif path == "/" or path.endswith(".html"):
+        # index.html должен перепроверяться, чтобы новые хеши ассетов подхватились.
+        response.headers.setdefault("Cache-Control", "no-cache")
     return response
 
 

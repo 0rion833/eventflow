@@ -51,10 +51,10 @@ def _block_read(block: EventBlock) -> BlockRead:
 
 def _validate(body_starts, body_ends, kind: str | None) -> None:
     if body_starts >= body_ends:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Начало блока раньше окончания")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Начало блока раньше окончания")
     if kind is not None and kind not in BLOCK_KINDS:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
             f"Тип блока: {', '.join(BLOCK_KINDS)}",
         )
 
@@ -77,7 +77,7 @@ def list_blocks(
         try:
             day = dt.date.fromisoformat(date)
         except ValueError:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Дата в формате ГГГГ-ММ-ДД")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Дата в формате ГГГГ-ММ-ДД")
         q = q.where(EventBlock.starts_at >= normalize_dt(dt.datetime.combine(day, dt.time.min)))
         q = q.where(EventBlock.starts_at <= normalize_dt(dt.datetime.combine(day, dt.time.max)))
     blocks = db.scalars(q.order_by(EventBlock.starts_at, EventBlock.position)).all()
@@ -126,7 +126,7 @@ def apply_day_preset(
     try:
         day = dt.date.fromisoformat(date)
     except ValueError:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Дата в формате ГГГГ-ММ-ДД")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Дата в формате ГГГГ-ММ-ДД")
 
     existing = db.scalar(
         select(EventBlock.id).where(
@@ -221,7 +221,7 @@ def block_to_activity(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Блок не найден")
     if block.kind in ("lunch", "break", "registration"):
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
             "Из перерыва/обеда/регистрации активность не создаётся",
         )
 
@@ -229,12 +229,12 @@ def block_to_activity(
     if room_id is not None:
         room = db.get(Room, room_id)
         if room is None or room.event_id != event_id:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Зал не из этого мероприятия")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Зал не из этого мероприятия")
         if room_busy(db, room.id, block.starts_at, block.ends_at):
             raise HTTPException(status.HTTP_409_CONFLICT, "Зал занят в это время")
 
     if not (event.starts_at <= block.starts_at and block.ends_at <= event.ends_at):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Блок вне границ мероприятия")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Блок вне границ мероприятия")
 
     from app.services.event_service import scale_limit
 
@@ -245,7 +245,7 @@ def block_to_activity(
     final_capacity = max_capacity if capacity is None else capacity
     if not (1 <= final_capacity <= max_capacity):
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
             f"Вместимость 1..{max_capacity} (масштаб мероприятия)",
         )
 

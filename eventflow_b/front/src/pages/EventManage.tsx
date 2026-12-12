@@ -1,7 +1,7 @@
 // Панель организатора внутри страницы мероприятия:
 // залы, план дня, аналитика, участники и настройки события.
 import type { FormEvent } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import type {
@@ -10,6 +10,7 @@ import type {
   EventAnalytics,
   EventInvite,
   EventItem,
+  EventLocations,
   EventScale,
   EventStaffMember,
   Participant,
@@ -18,6 +19,7 @@ import type {
 import { SCALE_LIMITS, SCALE_NAMES } from "../api/types";
 import { useAuth } from "../state/AuthContext";
 import { useToast } from "../state/ToastContext";
+import { EventMap } from "../components/EventMap";
 import {
   BLOCK_KIND_LABELS,
   LOCKED_BLOCK_KINDS,
@@ -40,7 +42,6 @@ import {
   IconLayers,
   IconLink,
   IconPlus,
-  IconQr,
   IconSpark,
   IconTrash,
   IconUpload,
@@ -56,7 +57,6 @@ interface Props {
   onRoomsChanged: () => Promise<void>;
   onEventChanged: () => Promise<void>;
   onScheduleChanged: () => void;
-  onQr: (activityId: number, title: string) => void;
 }
 
 export function EventManage(props: Props) {
@@ -1201,7 +1201,7 @@ function CopyDayModal({
 
 /* ── Аналитика ─────────────────────────────────────────────────────────── */
 
-function AnalyticsTab({ event, onQr }: Props) {
+function AnalyticsTab({ event }: Props) {
   const [data, setData] = useState<EventAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -1271,9 +1271,6 @@ function AnalyticsTab({ event, onQr }: Props) {
                       {dayTitle(isoDate(a.starts_at))} · {timeOf(a.starts_at)} · {a.registered} записано
                     </div>
                   </div>
-                  <button className="btn btn-ghost btn-sm" onClick={() => onQr(a.activity_id, a.title)}>
-                    <IconQr size={13} /> QR
-                  </button>
                 </div>
               </div>
             ))}
@@ -1292,6 +1289,26 @@ function ParticipantsTab({ event }: Props) {
   const [selected, setSelected] = useState<number | null>(null);
   const [people, setPeople] = useState<Participant[]>([]);
   const [loading, setLoading] = useState(false);
+  const [locations, setLocations] = useState<EventLocations | null>(null);
+  const [locationsBusy, setLocationsBusy] = useState(false);
+
+  const loadLocations = useCallback(async () => {
+    setLocationsBusy(true);
+    try {
+      setLocations(await api.eventLocations(event.id));
+    } catch {
+      /* вкладка участников работает и без гео-логов */
+    } finally {
+      setLocationsBusy(false);
+    }
+  }, [event.id]);
+
+  // Гео-лог обновляем каждые 15 секунд, пока вкладка открыта.
+  useEffect(() => {
+    void loadLocations();
+    const timer = window.setInterval(() => void loadLocations(), 15000);
+    return () => window.clearInterval(timer);
+  }, [loadLocations]);
 
   // Общий обработчик скачивания CSV: ловит ошибку и показывает тост вместо
   // «тихого» unhandled rejection (раньше промис запускался в огонь-и-забыл).
@@ -1410,11 +1427,92 @@ function ParticipantsTab({ event }: Props) {
           </div>
         )}
       </div>
+
+      <div className="panel">
+        <div className="row between" style={{ gap: 10 }}>
+          <div>
+            <h3>Геопозиция участников</h3>
+            <div className="muted small" style={{ marginTop: 4 }}>
+              Только записанные. Хранение: {locations?.retention_days ?? 0} дн. Обновление
+              каждые 15 секунд.
+            </div>
+          </div>
+          <button
+            className="btn btn-ghost"
+            disabled={locationsBusy}
+            onClick={() => void loadLocations()}
+          >
+            {locationsBusy ? "Обновляем…" : "Обновить"}
+          </button>
+        </div>
+
+        {locations?.latitude == null || locations?.longitude == null ? (
+          <div className="hint" style={{ marginTop: 8 }}>
+            Координаты площадки не заданы — расстояние недоступно. Укажите их во вкладке
+            «Настройки».
+          </div>
+        ) : null}
+
+        {!locations ? (
+          <Spinner label="Загружаем геопозиции…" />
+        ) : locations.items.length === 0 ? (
+          <EmptyState
+            icon="📍"
+            title="Пока нет координат"
+            text="Участники увидят кнопку «Поделиться геопозицией» после записи."
+          />
+        ) : (
+          <div className="table-wrap" style={{ marginTop: 10 }}>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Участник</th>
+                  <th>Спец-ID</th>
+                  <th>Расстояние</th>
+                  <th>Координаты</th>
+                  <th>Точность</th>
+                  <th>Обновлено</th>
+                </tr>
+              </thead>
+              <tbody>
+                {locations.items.map((p) => (
+                  <tr key={p.user_id}>
+                    <td className="strong">{p.full_name}</td>
+                    <td className="mono">{p.public_id || `ID-${p.user_id}`}</td>
+                    <td>{p.distance_km != null ? `${p.distance_km} км` : "—"}</td>
+                    <td className="mono">
+                      {p.latitude.toFixed(5)}, {p.longitude.toFixed(5)}
+                    </td>
+                    <td>{p.accuracy != null ? `±${Math.round(p.accuracy)} м` : "—"}</td>
+                    <td className="muted small">
+                      {new Date(p.created_at).toLocaleString("ru-RU")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {locations?.latitude != null && locations?.longitude != null ? (
+        <EventMap
+          latitude={locations.latitude}
+          longitude={locations.longitude}
+          title={event.title}
+          points={locations.items.map((p) => ({
+            latitude: p.latitude,
+            longitude: p.longitude,
+            label: p.full_name,
+            hint: p.distance_km != null ? `${p.distance_km} км от площадки` : undefined,
+          }))}
+          height={360}
+          showRouteButtons={false}
+        />
+      ) : null}
     </div>
   );
 }
-
-/* ── Настройки ─────────────────────────────────────────────────────────── */
 
 function SettingsTab({ event, onEventChanged }: Props) {
   const toast = useToast();
@@ -1442,6 +1540,20 @@ function SettingsTab({ event, onEventChanged }: Props) {
   const [address, setAddress] = useState<string>(
     typeof draft?.address === "string" ? draft.address : event.address || "",
   );
+  const [latitude, setLatitude] = useState<string>(
+    draft?.latitude != null
+      ? String(draft.latitude)
+      : event.latitude != null
+        ? String(event.latitude)
+        : "",
+  );
+  const [longitude, setLongitude] = useState<string>(
+    draft?.longitude != null
+      ? String(draft.longitude)
+      : event.longitude != null
+        ? String(event.longitude)
+        : "",
+  );
   const [scale, setScale] = useState<EventScale>(
     (typeof draft?.scale === "string" && draft.scale in SCALE_LIMITS ? (draft.scale as EventScale) : undefined) ??
       ((event.scale as EventScale) || "small"),
@@ -1466,7 +1578,7 @@ function SettingsTab({ event, onEventChanged }: Props) {
     try {
       sessionStorage.setItem(
         draftKey,
-        JSON.stringify({ title, description, address, scale, published, teamsEnabled, startsAt, endsAt }),
+        JSON.stringify({ title, description, address, latitude, longitude, scale, published, teamsEnabled, startsAt, endsAt }),
       );
     } catch {
       /* sessionStorage переполнен/запрещён — черновик теряется, но не ломаем форму */
@@ -1485,7 +1597,7 @@ function SettingsTab({ event, onEventChanged }: Props) {
   useEffect(() => {
     persistDraft();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, description, address, scale, published, teamsEnabled, startsAt, endsAt]);
+  }, [title, description, address, latitude, longitude, scale, published, teamsEnabled, startsAt, endsAt]);
 
   // Общий обработчик скачивания CSV: ловит ошибку и показывает тост вместо
   // «тихого» unhandled rejection (раньше промис запускался в огонь-и-забыл).
@@ -1499,12 +1611,28 @@ function SettingsTab({ event, onEventChanged }: Props) {
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    const latNum = latitude.trim() ? Number(latitude) : null;
+    const lonNum = longitude.trim() ? Number(longitude) : null;
+    if ((latNum === null) !== (lonNum === null)) {
+      toast.error("Укажите обе координаты: широту и долготу");
+      return;
+    }
+    if (latNum !== null && (Number.isNaN(latNum) || latNum < -90 || latNum > 90)) {
+      toast.error("Широта должна быть от -90 до 90");
+      return;
+    }
+    if (lonNum !== null && (Number.isNaN(lonNum) || lonNum < -180 || lonNum > 180)) {
+      toast.error("Долгота должна быть от -180 до 180");
+      return;
+    }
     setBusy(true);
     try {
       await api.updateEvent(event.id, {
         title: title.trim(),
         description: description.trim() || null,
         address: address.trim() || null,
+        latitude: latNum,
+        longitude: lonNum,
         starts_at: fromInputValue(startsAt),
         ends_at: fromInputValue(endsAt),
         is_published: published,
@@ -1565,6 +1693,27 @@ function SettingsTab({ event, onEventChanged }: Props) {
         </Field>
         <Field label="Адрес" hint="Адрес подставится в ссылку на Яндекс.Карты — одна карта на всё мероприятие">
           <input className="input" value={address} onChange={(e) => setAddress(e.target.value)} maxLength={255} />
+        </Field>
+        <Field
+          label="Координаты площадки"
+          hint="Широта и долгота — для карты 2D/3D и расстояний участников. Необязательно."
+        >
+          <div className="row" style={{ gap: 8 }}>
+            <input
+              className="input"
+              inputMode="decimal"
+              placeholder="Широта, напр. 55.75124"
+              value={latitude}
+              onChange={(e) => setLatitude(e.target.value)}
+            />
+            <input
+              className="input"
+              inputMode="decimal"
+              placeholder="Долгота, напр. 37.61842"
+              value={longitude}
+              onChange={(e) => setLongitude(e.target.value)}
+            />
+          </div>
         </Field>
         <Field
           label="Масштаб"

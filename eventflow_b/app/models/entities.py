@@ -24,6 +24,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -110,6 +111,10 @@ class Event(Base):
     __tablename__ = "events"
     __table_args__ = (
         CheckConstraint("starts_at < ends_at", name="ck_events_dates"),
+        # Список программы: WHERE is_published ORDER BY starts_at.
+        Index("ix_events_published_start", "is_published", "starts_at"),
+        # «Мои мероприятия»: WHERE organizer_id ORDER BY starts_at.
+        Index("ix_events_organizer_start", "organizer_id", "starts_at"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -118,6 +123,9 @@ class Event(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     # адрес площадки: по нему фронт строит ссылку на Яндекс.Карты
     address: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Координаты площадки (необязательно): нужны для карты и расстояний.
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     is_private: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -370,3 +378,109 @@ class AdminAuditLog(Base):
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+CHAT_ROLES = ("user", "assistant")
+
+
+class ChatThread(Base):
+    """Диалог с ИИ-помощником.
+
+    Один пользователь — один диалог на контекст: «общий» (без мероприятия)
+    или конкретное мероприятие. Ключ `(user_id, event_id)` не даёт смешать
+    историю разных событий и утечь данным одного мероприятия в другое.
+    """
+
+    __tablename__ = "chat_threads"
+    __table_args__ = (
+        UniqueConstraint("user_id", "event_id", name="uq_chat_threads_user_event"),
+        Index("ix_chat_threads_user_updated", "user_id", "updated_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    # NULL — общий чат помощника (без привязки к мероприятию).
+    event_id: Mapped[int | None] = mapped_column(
+        ForeignKey("events.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    title: Mapped[str] = mapped_column(String(120), default="Новый диалог")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    messages: Mapped[list["ChatMessage"]] = relationship(
+        back_populates="thread", cascade="all, delete-orphan"
+    )
+
+
+class ChatMessage(Base):
+    """Сообщение диалога: вопрос пользователя или ответ помощника.
+
+    Хранится, чтобы модель видела предыдущие шаги (контекст разговора), а
+    пользователь — историю после перезагрузки страницы.
+    """
+
+    __tablename__ = "chat_messages"
+    __table_args__ = (
+        CheckConstraint("role IN ('user','assistant')", name="ck_chat_messages_role"),
+        Index("ix_chat_messages_thread_created", "thread_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    thread_id: Mapped[int] = mapped_column(
+        ForeignKey("chat_threads.id", ondelete="CASCADE"), index=True
+    )
+    role: Mapped[str] = mapped_column(String(16))
+    content: Mapped[str] = mapped_column(Text)
+    # Откуда пришёл ответ: model (провайдер ИИ) или fallback (офлайн по БД).
+    source: Mapped[str] = mapped_column(String(16), default="user")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    thread: Mapped["ChatThread"] = relationship(back_populates="messages")
+
+class LocationPing(Base):
+    """Геопозиция участника (только по явному согласию).
+
+    Запись создаётся, когда авторизованный участник сам нажал «Поделиться
+    геопозицией» на странице мероприятия. Организатору показываются только
+    последние точки людей, записанных на это мероприятие. Старые записи
+    удаляются по TTL (LOCATION_RETENTION_DAYS).
+    """
+
+    __tablename__ = "location_pings"
+    __table_args__ = (
+        Index("ix_location_pings_event_created", "event_id", "created_at"),
+        Index("ix_location_pings_user_event", "user_id", "event_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("events.id", ondelete="CASCADE"), index=True
+    )
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
+    # Точность в метрах (что сообщил браузер); может отсутствовать.
+    accuracy: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserLocation(Base):
+    """Последняя геопозиция пользователя для рекомендаций (не для организаторов).
+
+    Хранится отдельно от событийных точек: организатор мероприятия её не видит.
+    Пользователь может удалить её в любой момент; старые записи чистятся по TTL.
+    """
+
+    __tablename__ = "user_locations"
+    __table_args__ = (UniqueConstraint("user_id", name="uq_user_locations_user"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
+    accuracy: Mapped[float | None] = mapped_column(Float, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

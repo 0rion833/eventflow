@@ -60,9 +60,9 @@ export function CheckInPage() {
   return (
     <div>
       <PageHead
-        eyebrow="QR-вход"
-        title="Есть или нет"
-        lead="Введите код с QR-билета или визитки профиля. Ответ появится крупно: ЕСТЬ — присутствие отмечено, НЕТ — человека нет в списке."
+        eyebrow="Организатор"
+        title="Отметка присутствия"
+        lead="Выберите мероприятие и проверьте участника камерой."
         actions={
           <Link to="/admin" className="btn btn-ghost">
             <IconCalendar size={16} /> Мои мероприятия
@@ -72,7 +72,7 @@ export function CheckInPage() {
 
       <div className="checkin-layout">
         <div className="panel">
-          <h3 style={{ marginBottom: 14 }}>Мероприятие</h3>
+          <h3 style={{ marginBottom: 14 }}>Выберите мероприятие</h3>
           <select
             className="select"
             value={eventId ?? ""}
@@ -96,16 +96,12 @@ export function CheckInPage() {
             </div>
           ) : null}
 
-          <div className="hint" style={{ marginTop: 14 }}>
-            Код можно ввести вручную: <span className="mono">EF-XXXXXX</span> или просто{" "}
-            <span className="mono">XXXXXX</span>. QR также открывается обычной камерой телефона.
-          </div>
         </div>
 
         <div className="panel">
           <div className="row-tight" style={{ marginBottom: 10 }}>
             <IconQr size={17} />
-            <span className="strong">Проверка кода</span>
+            <span className="strong">Сканер</span>
           </div>
           {eventId ? (
             <QuickCheckIn eventId={eventId} />

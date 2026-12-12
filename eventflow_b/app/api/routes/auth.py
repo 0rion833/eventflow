@@ -1,4 +1,4 @@
-"""Auth: регистрация участника и организатора, вход, профиль.
+﻿"""Auth: регистрация участника и организатора, вход, профиль.
 
 Бизнес-логика — в app/services/auth_service.py; здесь только HTTP-слой.
 """
@@ -154,7 +154,7 @@ def upload_avatar(
     match = _AVATAR_RE.match(body.data.strip())
     if match is None:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
             "Нужна картинка PNG, JPEG или WebP",
         )
 
@@ -164,7 +164,7 @@ def upload_avatar(
     try:
         raw = base64.b64decode(match.group(2), validate=True)
     except (binascii.Error, ValueError):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Повреждённые данные картинки")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Повреждённые данные картинки")
 
     if len(raw) > _AVATAR_MAX_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Аватар больше 400 КБ")
@@ -173,7 +173,7 @@ def upload_avatar(
         or raw.startswith(b"\xff\xd8\xff")
         or (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP")
     ):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Файл не похож на картинку")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Файл не похож на картинку")
 
     folder = BASE_DIR / "static" / "uploads" / "avatars"
     folder.mkdir(parents=True, exist_ok=True)

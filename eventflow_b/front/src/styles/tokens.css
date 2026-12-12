@@ -1,0 +1,574 @@
+/* ==========================================================================
+   EventFlow — Night Arcade design system
+   Tokens, reset and primitives. Visual layer only.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* Base */
+  --bg: #0a0912;
+  --bg-ink: #07060d;
+  --bg-soft: #100e1b;
+  --surface: #13111e;
+  --surface-2: #181625;
+  --surface-3: #201d31;
+  --surface-glass: rgba(19, 17, 30, 0.72);
+
+  --border: rgba(226, 220, 255, 0.1);
+  --border-strong: rgba(226, 220, 255, 0.18);
+  --border-accent: rgba(167, 139, 250, 0.45);
+
+  --text: #ffffff;
+  --text-dim: #ffffff;
+  --text-faint: #ffffff;
+
+  /* Accent */
+  --primary: #a78bfa;
+  --primary-strong: #8b5cf6;
+  --primary-deep: #5b21b6;
+  --primary-contrast: #140c26;
+  --primary-soft: #c4b5fd;
+  --accent: #ffb86b;
+  --accent-soft: #ffd7a3;
+  --mint: #5eead4;
+
+  /* Aliases for older components */
+  --violet: #a78bfa;
+  --violet-soft: #c4b5fd;
+  --violet-deep: #6d28d9;
+  --fuchsia: #f0abfc;
+  --cyan: #67e8f9;
+  --ok: #5eead4;
+  --warn: #fbbf24;
+  --danger: #fb7185;
+
+  --accent-16: rgba(167, 139, 250, 0.16);
+  --accent-18: rgba(167, 139, 250, 0.18);
+  --accent-20: rgba(167, 139, 250, 0.2);
+  --accent-22: rgba(167, 139, 250, 0.22);
+  --accent-24: rgba(167, 139, 250, 0.24);
+  --accent-30: rgba(167, 139, 250, 0.3);
+  --accent-32: rgba(167, 139, 250, 0.32);
+  --accent-35: rgba(167, 139, 250, 0.35);
+  --accent-45: rgba(167, 139, 250, 0.45);
+  --accent-50: rgba(167, 139, 250, 0.5);
+
+  /* Shape */
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 2px 8px rgba(4, 3, 10, 0.3);
+  --shadow: 0 18px 48px rgba(3, 2, 10, 0.55);
+  --shadow-lg: 0 30px 80px rgba(3, 2, 10, 0.65);
+  --shadow-glow: 0 0 0 1px rgba(167, 139, 250, 0.22), 0 18px 60px rgba(91, 33, 182, 0.28);
+  --shadow-btn: 0 4px 0 #4c1d95, 0 12px 30px rgba(91, 33, 182, 0.28);
+  --shadow-btn-hover: 0 2px 0 #4c1d95, 0 10px 26px rgba(91, 33, 182, 0.32);
+
+  --grad-accent: linear-gradient(135deg, #a78bfa 0%, #f0abfc 100%);
+  --grad-accent-soft: linear-gradient(135deg, rgba(167, 139, 250, 0.16), rgba(240, 171, 252, 0.08));
+
+  /* Type */
+  --font-display: "Unbounded", "Onest", system-ui, sans-serif;
+  --font-body: "Onest", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+
+  /* Layout */
+  --container: 1200px;
+  --sidebar-w: 268px;
+  --nav-h: 64px;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+  --s-16: 64px;
+  --s-20: 80px;
+  --s-24: 96px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.25, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-fast: 150ms;
+  --t-base: 250ms;
+  --t-slow: 500ms;
+}
+
+/* Theme switching is kept for compatibility: every theme resolves to the
+   Night Arcade base and shifts only the accent hue. */
+html[data-theme="graphite"] { --primary: #c4b5fd; --primary-strong: #a1a1aa; }
+html[data-theme="sunset"] { --primary: #fdba74; --primary-strong: #fb923c; --primary-deep: #9a3412; }
+html[data-theme="ocean"] { --primary: #7dd3fc; --primary-strong: #38bdf8; --primary-deep: #075985; }
+html[data-theme="forest"] { --primary: #6ee7b7; --primary-strong: #34d399; --primary-deep: #065f46; }
+html[data-theme="mint"] { --primary: #5eead4; --primary-strong: #2dd4bf; --primary-deep: #115e59; }
+html[data-theme="cosmos"] { --primary: #93c5fd; --primary-strong: #60a5fa; --primary-deep: #1e3a8a; }
+
+html[data-mode="dark"] {
+  --text: #ffffff;
+  --text-dim: #ffffff;
+  --text-faint: #ffffff;
+}
+
+/* ── Reset ─────────────────────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+html {
+  background: var(--bg);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(900px 620px at 8% -12%, rgba(124, 92, 255, 0.2), transparent 66%),
+    radial-gradient(760px 520px at 96% 2%, rgba(240, 171, 252, 0.1), transparent 64%),
+    radial-gradient(1100px 760px at 50% 118%, rgba(94, 234, 212, 0.06), transparent 66%),
+    linear-gradient(180deg, #0d0b16 0%, #0a0912 48%, #08070f 100%);
+  background-attachment: fixed;
+  overflow-x: hidden;
+}
+
+/* Pixel lattice + city horizon, one motif across the whole product. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image:
+    linear-gradient(rgba(196, 181, 253, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(196, 181, 253, 0.055) 1px, transparent 1px);
+  background-size: 32px 32px;
+  -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, #000 0%, rgba(0, 0, 0, 0.4) 52%, transparent 100%);
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 0%, rgba(0, 0, 0, 0.4) 52%, transparent 100%);
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(280px, 34vh);
+  pointer-events: none;
+  opacity: 0.22;
+  background:
+    linear-gradient(to top, rgba(167, 139, 250, 0.16), transparent 55%),
+    url("/assets/pixel-city.svg") center bottom / auto 100% no-repeat;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.55) 48%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.55) 48%, transparent 100%);
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+img,
+video,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+a {
+  color: var(--primary-soft);
+  text-decoration: none;
+  transition: color var(--t-fast) var(--ease);
+}
+
+a:hover {
+  color: #e7ddff;
+}
+
+p {
+  margin: 0 0 12px;
+}
+
+ul,
+ol {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+::selection {
+  background: rgba(167, 139, 250, 0.45);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary-soft);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #4d4268 transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #4d4268;
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ── Typography ────────────────────────────────────────────────────────── */
+h1,
+h2,
+h3,
+h4,
+h5 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--text);
+}
+
+h1 {
+  font-size: clamp(34px, 4.4vw, 58px);
+}
+h2 {
+  font-size: clamp(24px, 2.6vw, 34px);
+}
+h3 {
+  font-family: var(--font-body);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+h4 {
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+strong,
+.strong {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.muted {
+  color: var(--text-dim);
+}
+.faint {
+  color: var(--text-faint);
+}
+.small {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tiny {
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--primary-soft);
+}
+
+.eyebrow::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--primary);
+  box-shadow: 0 0 12px rgba(167, 139, 250, 0.8);
+}
+
+.clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Layout helpers ────────────────────────────────────────────────────── */
+.container {
+  width: 100%;
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: 0 clamp(16px, 3vw, 34px);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.row-tight {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.between {
+  justify-content: space-between;
+}
+.grow {
+  flex: 1 1 auto;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.grid {
+  display: grid;
+  gap: 18px;
+}
+.grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.grid-auto {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+
+.section {
+  margin-top: clamp(36px, 5vw, 64px);
+}
+
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+.page-head {
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.divider {
+  height: 1px;
+  margin: 16px 0;
+  background: linear-gradient(90deg, var(--border), transparent);
+}
+
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease);
+}
+.link-btn:hover {
+  color: var(--text);
+}
+
+.subtle-link {
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 600;
+  border-bottom: 1px dashed var(--border-strong);
+  padding-bottom: 1px;
+}
+.subtle-link:hover {
+  color: var(--primary-soft);
+  border-color: var(--border-accent);
+}
+
+.map-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary-soft);
+}
+
+.hint {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-faint);
+}
+
+.code-block {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(4, 3, 10, 0.5);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  word-break: break-all;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.error-box {
+  padding: 11px 14px;
+  border: 1px solid rgba(251, 113, 133, 0.4);
+  border-radius: 12px;
+  background: rgba(251, 113, 133, 0.1);
+  color: #fecdd3;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.progress {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.progress-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--primary-strong), var(--primary-soft));
+  transition: width var(--t-slow) var(--ease);
+}
+.progress-bar.warn {
+  background: linear-gradient(90deg, #fbbf24, #fb7185);
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── По запросу: вторичный текст тоже белый ───────────────────────────── */
+.muted,
+.faint,
+.hint,
+.small,
+.tiny,
+.nav-group-label,
+.link-btn,
+.subtle-link,
+.side-menu-item,
+.brand-tag,
+.day-tab,
+.cal-weekday,
+.auth-switch {
+  color: #ffffff;
+}
+
+::placeholder {
+  color: rgba(255, 255, 255, 0.85);
+  opacity: 1;
+}

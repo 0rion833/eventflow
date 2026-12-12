@@ -37,7 +37,7 @@ def create_room(event_id: int, body: RoomCreate, user=Depends(require_user), db:
     limit = min(VENUE_LIMITS.get(body.venue_type, VENUE_LIMITS["auditorium"]), scale_limit(event))
     if body.capacity is not None and not (1 <= body.capacity <= limit):
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
             f"Вместимость для типа «{body.venue_type}» должна быть 1..{limit} "
             f"(масштаб мероприятия — {scale_limit(event)})",
         )
@@ -79,7 +79,7 @@ def update_room(
     if capacity is not None:
         limit = min(VENUE_LIMITS.get(room.venue_type, VENUE_LIMITS["auditorium"]), scale_limit(event))
         if not (1 <= capacity <= limit):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Вместимость 1..{limit}")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Вместимость 1..{limit}")
         # Нельзя уменьшить ниже уже назначенного числа мест на активностях
         max_need = db.scalar(select(Activity.capacity).where(Activity.room_id == room_id, Activity.capacity > capacity))
         if max_need is not None:

@@ -1,5 +1,6 @@
 // Маршруты приложения. HashRouter — чтобы SPA работала и с file://, и за FastAPI.
 import type { ReactNode } from "react";
+import { useEffect } from "react";
 import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./state/AuthContext";
 import { Shell } from "./components/Shell";
@@ -15,6 +16,14 @@ import { ShortCheckPage } from "./pages/ShortCheckPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterOrganizerPage, RegisterParticipantPage } from "./pages/RegisterPage";
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [pathname]);
+  return null;
+}
 
 function Boot({ children }: { children: ReactNode }) {
   const { booted } = useAuth();
@@ -45,6 +54,7 @@ export function App() {
   return (
     <AuthProvider>
       <HashRouter>
+        <ScrollToTop />
         <Boot>
           <Routes>
             {/* публичные страницы */}

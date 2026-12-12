@@ -11,6 +11,8 @@ from app.db.base import Base
 from app.models import (  # noqa: F401 — регистрирует модели в metadata
     Activity,
     AdminAuditLog,
+    ChatMessage,
+    ChatThread,
     Comment,
     Event,
     EventBlock,

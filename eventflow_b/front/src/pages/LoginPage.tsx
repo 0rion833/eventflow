@@ -3,7 +3,8 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../state/AuthContext";
-import { LogoMark, IconArrowRight } from "../components/Icons";
+import { IconArrowRight } from "../components/Icons";
+import { Nikita } from "../components/Nikita";
 
 export function AuthArt({ quote, note }: { quote: string; note: string }) {
   return (
@@ -11,7 +12,7 @@ export function AuthArt({ quote, note }: { quote: string; note: string }) {
       <div className="auth-art-inner">
         <div className="row-tight" style={{ marginBottom: 26 }}>
           <span className="brand-mark" style={{ width: 40, height: 40, borderRadius: 13 }}>
-            <LogoMark size={22} />
+            <Nikita pose="wave" size={30} />
           </span>
           <span className="strong" style={{ fontSize: 18 }}>
             EventFlow
@@ -60,9 +61,12 @@ export function LoginPage() {
         <div className="auth-card">
           <Link to="/" className="brand" style={{ marginBottom: 28 }}>
             <span className="brand-mark">
-              <LogoMark />
+              <Nikita pose="idle" size={30} />
             </span>
-            EventFlow
+            <span className="brand-copy">
+              <span className="brand-name">EventFlow</span>
+              <span className="brand-tag">night arcade</span>
+            </span>
           </Link>
 
           <h1 style={{ fontSize: 30, marginBottom: 6 }}>С возвращением</h1>

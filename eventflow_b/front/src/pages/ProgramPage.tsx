@@ -1,9 +1,10 @@
-// «Программа» — список опубликованных мероприятий с поиском.
+﻿// «Программа» — список опубликованных мероприятий с поиском.
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { SCALE_LIMITS, type EventItem, type EventScale } from "../api/types";
 import { EventCard } from "../components/EventCard";
+import { NearbyPanel } from "../components/NearbyPanel";
 import { IconSearch } from "../components/Icons";
 import { useAuth } from "../state/AuthContext";
 import { EmptyState, LoadingCards, PageHead } from "../components/ui";
@@ -16,7 +17,7 @@ export function ProgramPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<Filter>("upcoming");
+  const [filter, setFilter] = useState<Filter>("all");
   const [scale, setScale] = useState<EventScale | "all">("all");
 
   useEffect(() => {
@@ -67,7 +68,9 @@ export function ProgramPage() {
         lead="Конференции, олимпиады и хакатоны."
       />
 
-      <div className="row" style={{ marginBottom: 22, gap: 10 }}>
+      <NearbyPanel />
+
+      <div className="row" style={{ marginBottom: 22, gap: 10, flexWrap: "wrap" }}>
         <div style={{ position: "relative", flex: "1 1 320px", maxWidth: 420 }}>
           <span style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: "var(--text-faint)" }}>
             <IconSearch size={17} />
@@ -83,9 +86,9 @@ export function ProgramPage() {
         <div className="row" style={{ gap: 6 }}>
           {(
             [
+              ["all", "Все"],
               ["upcoming", "Предстоящие"],
               ["past", "Прошедшие"],
-              ["all", "Все"],
             ] as [Filter, string][]
           ).map(([value, label]) => (
             <button
@@ -131,11 +134,21 @@ export function ProgramPage() {
               : "Измените запрос или фильтр."
           }
           action={
-            isAdmin ? (
-              <Link to="/admin" className="btn btn-ghost">
-                Панель организатора
-              </Link>
-            ) : undefined
+            <div className="row" style={{ justifyContent: "center", flexWrap: "wrap" }}>
+              {events.length > 0 && (filter !== "all" || search.trim() || scale !== "all") ? (
+                <button
+                  className="btn btn-primary"
+                  onClick={() => { setFilter("all"); setSearch(""); setScale("all"); }}
+                >
+                  Показать все мероприятия
+                </button>
+              ) : null}
+              {isAdmin ? (
+                <Link to="/admin" className="btn btn-ghost">
+                  Панель организатора
+                </Link>
+              ) : null}
+            </div>
           }
         />
       ) : (
@@ -167,3 +180,4 @@ export function ProgramPage() {
 function EventTile({ event }: { event: EventItem }) {
   return <EventCard event={event} />;
 }
+

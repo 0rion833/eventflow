@@ -48,11 +48,11 @@ def create_activity(event_id: int, body: ActivityCreate, user=Depends(require_us
     require_manager(db, event, user)
 
     if body.starts_at >= body.ends_at:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Время начала раньше окончания")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Время начала раньше окончания")
     starts_at = utc_naive(body.starts_at)
     ends_at = utc_naive(body.ends_at)
     if not (event.starts_at <= starts_at and ends_at <= event.ends_at):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Активность вне границ мероприятия")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Активность вне границ мероприятия")
 
     # Потолок задаёт масштаб мероприятия: small 120 / large 500 / huge 10 000.
     max_capacity = scale_limit(event)
@@ -66,13 +66,13 @@ def create_activity(event_id: int, body: ActivityCreate, user=Depends(require_us
     if room_id is not None:
         room = db.get(Room, room_id)
         if room is None or room.event_id != event_id:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Зал не из этого мероприятия")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Зал не из этого мероприятия")
         max_capacity = min(max_capacity, room.capacity)
         if body.capacity is None:
             capacity = max_capacity
         if capacity > room.capacity:
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
                 f"Вместимость активности не больше зала ({room.capacity})",
             )
         if room_busy(db, room.id, starts_at, ends_at):
@@ -80,7 +80,7 @@ def create_activity(event_id: int, body: ActivityCreate, user=Depends(require_us
 
     if capacity > max_capacity:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
             f"Для этого масштаба мероприятия максимум {max_capacity} мест",
         )
 
@@ -134,7 +134,7 @@ def update_activity(
             )
         if payload["capacity"] > limit:
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
                 f"Максимум для этой активности — {limit} мест",
             )
         act.capacity = payload["capacity"]
@@ -194,7 +194,7 @@ def move_activity(
             return utc_naive(datetime.fromisoformat(value))
         except ValueError:
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
                 "Время в формате ISO-8601, например 2026-12-01T11:00",
             )
 
@@ -202,19 +202,19 @@ def move_activity(
     new_end = _parse_time(ends_at, act.ends_at)
 
     if new_start >= new_end:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Время противоречиво")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Время противоречиво")
     if not (event.starts_at <= new_start and new_end <= event.ends_at):
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
             "Перенос выводит активность за границы мероприятия",
         )
     if new_room is not None:
         room = db.get(Room, new_room)
         if room is None or room.event_id != event_id:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Зал не из этого мероприятия")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Зал не из этого мероприятия")
         if act.capacity > room.capacity:
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
                 f"Вместимость активности больше зала ({room.capacity})",
             )
         if room_busy(db, new_room, new_start, new_end, exclude_activity_id=act.id):

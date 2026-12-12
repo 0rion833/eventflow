@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { EventItem, Room, ScheduleItem, ScheduleResponse } from "../api/types";
+import type { EventItem, LocationShareResult, MyLocation, Room, ScheduleItem, ScheduleResponse } from "../api/types";
 import { useAuth } from "../state/AuthContext";
 import { useToast } from "../state/ToastContext";
 import {
@@ -20,6 +20,7 @@ import { Reactions } from "../components/Reactions";
 import { QrModal } from "../components/QrModal";
 import { PosterModal } from "../components/PosterModal";
 import { Comments } from "../components/Comments";
+import { EventMap } from "../components/EventMap";
 import { QuickCheckIn } from "../components/QuickCheckIn";
 import { TeamsPanel } from "../components/TeamsPanel";
 import { EmptyState, PageHead, Spinner } from "../components/ui";
@@ -75,8 +76,16 @@ export function EventPage() {
       : "program";
   });
   const [busy, setBusy] = useState(false);
-  const [qr, setQr] = useState<{ activityId?: number; title: string; subtitle?: string } | null>(null);
+  const [qr, setQr] = useState<{ title: string; subtitle?: string } | null>(null);
   const [showPoster, setShowPoster] = useState(false);
+
+  // Геопозиция: показываем состояние разрешения и результат последней отправки.
+  const [geoPermission, setGeoPermission] = useState<"granted" | "denied" | "prompt" | "unknown">("unknown");
+  const [geoBusy, setGeoBusy] = useState(false);
+  const [geoResult, setGeoResult] = useState<LocationShareResult | null>(null);
+  const [geoError, setGeoError] = useState("");
+  // Сохранённая «моя» геопозиция — чтобы сразу строить маршрут до площадки.
+  const [profileLocation, setProfileLocation] = useState<MyLocation | null>(null);
 
   // Вкладка и выбранный день живут в URL: после перезагрузки/назад-вперёд
   // пользователь возвращается туда же, а не на «Программу» по умолчанию.
@@ -106,6 +115,40 @@ export function EventPage() {
   const myRole = event?.my_role ?? null;
   const canManage = isOwner || myRole === "manager";
   const canCheckIn = canManage || myRole === "checker";
+
+  // Состояние разрешения на геолокацию: показываем «разрешено/запрещено/спросит».
+  useEffect(() => {
+    if (!navigator.permissions?.query) return;
+    let alive = true;
+    navigator.permissions
+      .query({ name: "geolocation" as PermissionName })
+      .then((status) => {
+        if (!alive) return;
+        setGeoPermission(status.state as "granted" | "denied" | "prompt");
+        status.onchange = () =>
+          setGeoPermission(status.state as "granted" | "denied" | "prompt");
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Сохранённая локация нужна для маршрута «как добраться».
+  useEffect(() => {
+    if (!user) {
+      setProfileLocation(null);
+      return;
+    }
+    let alive = true;
+    api
+      .myLocation()
+      .then((saved) => alive && setProfileLocation(saved))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [user]);
 
   const shareEvent = useCallback(async () => {
     let base = `${window.location.origin}${window.location.pathname}`;
@@ -330,8 +373,70 @@ export function EventPage() {
     );
   }
 
-  if (loading || !event) return <Spinner label="Загружаем мероприятие…" />;
+  const shareGeo = () => {
+    setGeoError("");
+    if (!navigator.geolocation) {
+      setGeoError("Браузер не поддерживает геолокацию.");
+      return;
+    }
+    if (
+      !window.confirm(
+        "Координаты сохранятся на сервере (по умолчанию до 7 дней) и будут видны организатору. Отправить?",
+      )
+    ) {
+      return;
+    }
+    setGeoBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        try {
+          const result = await api.shareLocation(
+            eventId,
+            position.coords.latitude,
+            position.coords.longitude,
+            position.coords.accuracy,
+          );
+          setGeoResult(result);
+          setGeoPermission("granted");
+          toast.success(
+            result.distance_km != null
+              ? `Вы в ${result.distance_km} км от площадки`
+              : "Координаты сохранены",
+          );
+        } catch (err) {
+          setGeoError(err instanceof Error ? err.message : "Не удалось сохранить координаты");
+        } finally {
+          setGeoBusy(false);
+        }
+      },
+      (err) => {
+        setGeoBusy(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setGeoPermission("denied");
+          setGeoError("Доступ к геолокации запрещён. Разрешите его в настройках браузера.");
+        } else {
+          setGeoError("Не удалось определить координаты. Попробуйте ещё раз.");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  };
 
+  const removeGeo = async () => {
+    setGeoBusy(true);
+    setGeoError("");
+    try {
+      await api.deleteMyLocation(eventId);
+      setGeoResult(null);
+      toast.push("Ваши координаты удалены", "ok");
+    } catch (err) {
+      setGeoError(err instanceof Error ? err.message : "Не удалось удалить координаты");
+    } finally {
+      setGeoBusy(false);
+    }
+  };
+
+  if (loading || !event) return <Spinner label="Загружаем мероприятие…" />;
   const adminTabs: { key: Tab; label: string; icon: ReactNode; ownerOnly?: boolean }[] = [
     { key: "program", label: "Программа", icon: <IconCalendar size={15} /> },
     { key: "plan", label: "План дня", icon: <IconLayers size={15} /> },
@@ -427,6 +532,35 @@ export function EventPage() {
               {organizer.organizer_plus ? <span className="badge badge-plus">Организатор+</span> : null}
             </div>
           </div>
+        </div>
+      ) : null}
+
+      {/* Карта площадки: 2D-схема и 3D-спутник + своя точка после согласия. */}
+      {event.latitude != null && event.longitude != null ? (
+        <div style={{ marginTop: 16 }}>
+          <EventMap
+            latitude={event.latitude}
+            longitude={event.longitude}
+            title={event.title}
+            origin={
+              profileLocation
+                ? { latitude: profileLocation.latitude, longitude: profileLocation.longitude }
+                : geoResult
+                  ? { latitude: geoResult.latitude, longitude: geoResult.longitude }
+                  : null
+            }
+            points={
+              geoResult
+                ? [
+                    {
+                      latitude: geoResult.latitude,
+                      longitude: geoResult.longitude,
+                      label: "Вы здесь",
+                    },
+                  ]
+                : []
+            }
+          />
         </div>
       ) : null}
 
@@ -531,6 +665,59 @@ export function EventPage() {
         </div>
       )}
 
+      {/* Геопозиция: только для записанных, только по кнопке и с согласием. */}
+      {user && isParticipant ? (
+        <div className="panel" style={{ marginTop: 16 }}>
+          <div className="row between" style={{ gap: 12, alignItems: "flex-start" }}>
+            <div>
+              <div className="strong">Геопозиция и расстояние</div>
+              <div className="muted small" style={{ marginTop: 4 }}>
+                Координаты отправляются только по кнопке и видны организатору. Их можно удалить
+                в любой момент.
+              </div>
+            </div>
+            <span
+              className={`badge${
+                geoPermission === "granted"
+                  ? " badge-ok"
+                  : geoPermission === "denied"
+                    ? " badge-danger"
+                    : ""
+              }`}
+            >
+              {geoPermission === "granted"
+                ? "гео разрешено"
+                : geoPermission === "denied"
+                  ? "гео запрещено"
+                  : geoPermission === "prompt"
+                    ? "гео спросит"
+                    : "гео не проверено"}
+            </span>
+          </div>
+          <div className="row" style={{ gap: 8, marginTop: 12 }}>
+            <button className="btn btn-primary" disabled={geoBusy} onClick={shareGeo}>
+              {geoBusy ? "Определяем…" : "Поделиться геопозицией"}
+            </button>
+            {geoResult ? (
+              <button className="btn btn-ghost" disabled={geoBusy} onClick={() => void removeGeo()}>
+                Удалить мои координаты
+              </button>
+            ) : null}
+            {geoResult?.distance_km != null ? (
+              <span className="badge badge-accent">до площадки: {geoResult.distance_km} км</span>
+            ) : null}
+          </div>
+          {geoResult && geoResult.distance_km == null ? (
+            <div className="hint" style={{ marginTop: 8 }}>
+              Координаты площадки не заданы — расстояние не посчитать.
+            </div>
+          ) : null}
+          {geoError ? (
+            <div className="error-box" style={{ marginTop: 10 }}>{geoError}</div>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Быстрый сканер для команды события: крупное «ЕСТЬ / НЕТ» без списков. */}
       {canCheckIn ? (
         <div style={{ marginBottom: 22 }}>
@@ -615,7 +802,6 @@ export function EventPage() {
             await loadAll();
           }}
           onScheduleChanged={() => void loadAll()}
-          onQr={(activityId, title) => setQr({ activityId, title })}
         />
       )}
 
@@ -629,7 +815,6 @@ export function EventPage() {
 
       {qr ? (
         <QrModal
-          activityId={qr.activityId}
           title={qr.title}
           subtitle={qr.subtitle}
           onClose={() => setQr(null)}

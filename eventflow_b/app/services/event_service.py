@@ -1,4 +1,4 @@
-"""Сервис мероприятий: общий код для роутов (без HTTPException-дублирования).
+﻿"""Сервис мероприятий: общий код для роутов (без HTTPException-дублирования).
 
 Роуты становятся тонкими: валидация бизнес-правил живёт здесь, а FastAPI-роуты
 только разбирают запрос и отдают результат.
@@ -139,7 +139,7 @@ def require_organizer_plus(user) -> None:
 def check_scale_allowed(event_scale: str, user) -> None:
     """Проверить право создать/перевести мероприятие в выбранный масштаб."""
     if event_scale not in SCALE_LIMITS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Неизвестный масштаб мероприятия")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Неизвестный масштаб мероприятия")
     if event_scale == "huge":
         require_organizer_plus(user)
 

@@ -5,8 +5,12 @@ import { ToastProvider } from "./state/ToastContext";
 import { applyTheme, getTheme } from "./state/theme";
 import { warmEmojiMap } from "./lib/emoji";
 import "./styles/tailwind.css";
-import "./styles/global.css";
-import "./mobile/mobile.css";
+import "./styles/tokens.css";
+import "./styles/components.css";
+import "./styles/layout.css";
+import "./styles/magic.css";
+import "./styles/landing.css";
+import "./styles/responsive.css";
 
 // Карта «эмодзи → анимация» подгружается заранее, чтобы комментарии сразу
 // заменяли любой юникод-символ на анимированную картинку.

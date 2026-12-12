@@ -112,6 +112,95 @@ def _read(
     return data
 
 
+def _read_many(
+    db: Session,
+    events: list[Event],
+    user: User | None = None,
+    staff_roles: dict[int, str] | None = None,
+) -> list[EventRead]:
+    """Список мероприятий без N+1: 5 агрегатных запросов на всю страницу.
+
+    Раньше каждый элемент списка делал 4 запроса (дни, записи, комментарии):
+    100 событий = 400+ запросов. Здесь те же данные собираются пакетно —
+    один запрос на активности по дням, один на записи по дням, один на
+    уникальных участников, один на комментарии.
+    """
+    if not events:
+        return []
+
+    ids = [event.id for event in events]
+    day_col = func.date(Activity.starts_at)
+
+    activity_rows = db.execute(
+        select(Activity.event_id, day_col.label("day"), func.count(Activity.id).label("acts"))
+        .where(Activity.event_id.in_(ids))
+        .group_by(Activity.event_id, day_col)
+    ).all()
+    day_reg_rows = db.execute(
+        select(
+            Activity.event_id,
+            day_col.label("day"),
+            func.count(func.distinct(Registration.user_id)).label("reg"),
+        )
+        .select_from(Activity)
+        .join(Activity.registrations)
+        .where(Activity.event_id.in_(ids))
+        .group_by(Activity.event_id, day_col)
+    ).all()
+    total_reg_rows = db.execute(
+        select(Activity.event_id, func.count(func.distinct(Registration.user_id)).label("reg"))
+        .select_from(Activity)
+        .join(Activity.registrations)
+        .where(Activity.event_id.in_(ids), Registration.status == "active")
+        .group_by(Activity.event_id)
+    ).all()
+    comment_rows = db.execute(
+        select(Comment.event_id, func.count(Comment.id).label("n"))
+        .where(Comment.event_id.in_(ids))
+        .group_by(Comment.event_id)
+    ).all()
+
+    activity_stats = {(row.event_id, row.day): int(row.acts) for row in activity_rows}
+    day_regs = {(row.event_id, row.day): int(row.reg) for row in day_reg_rows}
+    total_regs = {row.event_id: int(row.reg) for row in total_reg_rows}
+    comments = {row.event_id: int(row.n) for row in comment_rows}
+    roles = staff_roles or {}
+
+    result: list[EventRead] = []
+    for event in events:
+        data = EventRead.model_validate(event)
+        limit = scale_limit(event)
+        days: list[DayInfo] = []
+        day = event.starts_at.date()
+        end = event.ends_at.date()
+        while day <= end:
+            key = (event.id, day.isoformat())
+            days.append(
+                DayInfo(
+                    date=day.isoformat(),
+                    activity_count=activity_stats.get(key, 0),
+                    capacity_total=limit,
+                    registered_total=day_regs.get(key, 0),
+                )
+            )
+            day += timedelta(days=1)
+        data.days = days
+        data.days_count = len(days)
+        data.maps_url = yandex_maps_url(event.address)
+        data.scale = getattr(event, "scale", "small")
+        data.scale_name = scale_name(event)
+        data.capacity_limit = limit
+        registered = total_regs.get(event.id, 0)
+        data.registered_users = registered
+        data.seats_left = max(0, limit - registered)
+        data.limit_reached = registered >= limit
+        data.comments_count = comments.get(event.id, 0)
+        if user is not None:
+            data.my_role = "owner" if event.organizer_id == user.id else roles.get(event.id)
+        result.append(data)
+    return result
+
+
 @router.get("", response_model=list[EventRead])
 def list_events(
     user: User | None = Depends(get_optional_user),
@@ -121,9 +210,10 @@ def list_events(
 ):
     """Публичная программа: опубликованные мероприятия (гостю/участнику видны).
 
-    Пагинация: limit (1..100, по умолчанию 50) и offset (сдвиг по списку).
+    Пагинация: limit (1..200, по умолчанию 50) и offset (сдвиг по списку).
+    Все агрегаты (дни, записи, комментарии) считаются пакетно — без N+1.
     """
-    limit = max(1, min(limit, 100))
+    limit = max(1, min(limit, 200))
     events = db.scalars(
         select(Event)
         .where(Event.is_published.is_(True))
@@ -131,7 +221,7 @@ def list_events(
         .limit(limit)
         .offset(offset)
     ).all()
-    return [_read(db, e) for e in events]
+    return _read_many(db, list(events))
 
 
 @router.get("/mine", response_model=list[EventRead])
@@ -154,19 +244,21 @@ def my_events(
         .limit(limit)
         .offset(offset)
     ).all()
-    return [_read(db, e, user, staff_roles.get(e.id)) for e in events]
+    return _read_many(db, list(events), user, staff_roles)
 
 
 @router.post("", response_model=EventRead, status_code=status.HTTP_201_CREATED)
 def create_event(body: EventCreate, user: User = Depends(require_admin), db: Session = Depends(get_db)):
     if body.starts_at >= body.ends_at:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Дата начала раньше даты окончания")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Дата начала раньше даты окончания")
     check_scale_allowed(body.scale, user)
     event = Event(
         organizer_id=user.id,
         title=body.title,
         description=body.description,
         address=body.address,
+        latitude=body.latitude,
+        longitude=body.longitude,
         starts_at=utc_naive(body.starts_at),
         ends_at=utc_naive(body.ends_at),
         is_private=body.is_private,
@@ -228,7 +320,7 @@ def _event_schedule(
         try:
             day = dt.date.fromisoformat(date)
         except ValueError:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Дата в формате ГГГГ-ММ-ДД")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Дата в формате ГГГГ-ММ-ДД")
 
     acts = db.scalars(
         select(Activity).where(Activity.event_id == event_id).order_by(Activity.starts_at)
@@ -324,7 +416,7 @@ def update_event(event_id: int, body: EventUpdate, user: User = Depends(require_
     for field, value in payload.items():
         setattr(event, field, value)
     if event.starts_at >= event.ends_at:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Даты противоречивы")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Даты противоречивы")
     event.starts_at = utc_naive(event.starts_at)
     event.ends_at = utc_naive(event.ends_at)
     db.commit()
@@ -360,7 +452,7 @@ def import_ics(
     items = parse_ics(body.ics)
     if not items:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
             "В файле нет событий с названием и датой",
         )
 
@@ -433,10 +525,10 @@ def copy_schedule_day(
     require_manager(db, event, user)
 
     if body.from_date == body.to_date:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Выберите другой день")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Выберите другой день")
     if not (event.starts_at.date() <= body.to_date <= event.ends_at.date()):
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
             "Целевой день вне дат мероприятия",
         )
 

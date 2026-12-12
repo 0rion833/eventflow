@@ -1,241 +1,400 @@
-// «Обзор» — публичная главная страница.
+﻿// Главная: hero, возможности, ближайшие события и вход в программу.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { EventItem } from "../api/types";
-import { useAuth } from "../state/AuthContext";
-import { dateRange, peopleLabel } from "../lib/format";
+import { EventCard } from "../components/EventCard";
 import {
   IconArrowRight,
   IconCalendar,
   IconChart,
-  IconDoor,
-  IconPin,
+  IconGrid,
   IconQr,
+  IconSearch,
   IconSpark,
   IconTicket,
   IconUsers,
 } from "../components/Icons";
+import { EmptyState, LoadingCards } from "../components/ui";
+import { Nikita } from "../components/Nikita";
+import {
+  Marquee,
+  Meteors,
+  NumberTicker,
+  PixelSparkles,
+  Reveal,
+  openAssistant,
+} from "../components/magic";
+import { useAuth } from "../state/AuthContext";
 
-const FEATURES = [
-  {
-    icon: <IconCalendar size={20} />,
-    title: "Расписание без накладок",
-    text: "Дни и активности в одном полотне. Сервер не даст записать человека на две активности в одно время.",
-  },
-  {
-    icon: <IconDoor size={20} />,
-    title: "Место — просто текст",
-    text: "Организатор пишет, куда идти: «Главный зал», «Аудитория 3» или «Онлайн».",
-  },
-  {
-    icon: <IconTicket size={20} />,
-    title: "Запись одной кнопкой",
-    text: "Участник записывается на всё мероприятие сразу — без выбора мест и очередей.",
-  },
-  {
-    icon: <IconQr size={20} />,
-    title: "QR-вход за секунду",
-    text: "У каждого участника QR-билет и QR-визитка профиля. Организатор открывает QR обычной камерой и отмечает присутствие.",
-  },
-  {
-    icon: <IconChart size={20} />,
-    title: "Аналитика мероприятия",
-    text: "Записи по дням, популярные активности и выгрузка участников с расписанием в CSV.",
-  },
-  {
-    icon: <IconSpark size={20} />,
-    title: "Реакции и эмодзи",
-    text: "Каталог анимированных эмодзи — участники поддерживают докладчиков реакциями.",
-  },
+const CATEGORIES = [
+  "конференции",
+  "хакатоны",
+  "концерты",
+  "олимпиады",
+  "театр",
+  "спорт",
+  "лекции",
+  "выставки",
+  "митапы",
+  "квизы",
 ];
 
+const QR_ON = new Set([0, 1, 2, 3, 5, 6, 7, 8, 10, 12, 14, 16, 17, 19, 21, 22, 24, 26, 28, 30, 31, 33, 35, 37, 38, 39, 41, 42, 44, 45, 46, 47, 48]);
+const QR_CORNER = new Set([0, 1, 2, 7, 9, 14, 42, 46, 47, 48]);
+
+const CAL_ON = new Set([2, 5, 6, 9, 12, 13, 14, 19, 22, 23, 27, 29, 30, 33]);
+
+function MiniCalendar() {
+  return (
+    <div className="mini-cal" aria-hidden="true">
+      {Array.from({ length: 35 }).map((_, index) => (
+        <i
+          key={index}
+          className={index === 17 ? "hot" : CAL_ON.has(index) ? "on" : undefined}
+        />
+      ))}
+    </div>
+  );
+}
+
+function MiniQr() {
+  return (
+    <div className="mini-qr" aria-hidden="true">
+      {Array.from({ length: 49 }).map((_, index) => (
+        <i
+          key={index}
+          className={QR_CORNER.has(index) ? "corner" : QR_ON.has(index) ? "on" : undefined}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function LandingPage() {
-  const { user, isAdmin } = useAuth();
+  const { isAdmin } = useAuth();
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [emojiCount, setEmojiCount] = useState(1870);
+  const [totalEvents, setTotalEvents] = useState(0);
+  const [totalActivities, setTotalActivities] = useState(0);
+  const [totalParticipants, setTotalParticipants] = useState(0);
 
   useEffect(() => {
     let alive = true;
     api
-      .listEvents({ limit: 3 })
-      .then((list) => alive && setEvents(list))
-      .catch(() => alive && setEvents([]))
-      .finally(() => alive && setLoading(false));
-    // Реальный размер каталога эмодзи, а не захардкоженная цифра.
-    api
-      .emoji()
-      .then((c) => alive && setEmojiCount(c.count))
-      .catch(() => undefined);
+      .listEvents({ limit: 100 })
+      .then((list) => {
+        if (!alive) return;
+        setEvents(list.slice(0, 3));
+        setTotalEvents(list.length);
+        setTotalActivities(
+          list.reduce(
+            (sum, event) => sum + event.days.reduce((daySum, day) => daySum + day.activity_count, 0),
+            0,
+          ),
+        );
+        setTotalParticipants(
+          list.reduce(
+            (sum, event) => sum + event.days.reduce((daySum, day) => daySum + day.registered_total, 0),
+            0,
+          ),
+        );
+      })
+      .catch(() => {
+        if (alive) setEvents([]);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
     return () => {
       alive = false;
     };
   }, []);
 
-  const totalActivities = events.reduce(
-    (sum, e) => sum + e.days.reduce((s, d) => s + d.activity_count, 0),
-    0,
-  );
-
   return (
-    <div>
-      <section className="hero">
-        <div className="hero-inner">
-          <div className="eyebrow" style={{ marginBottom: 14 }}>
-            Конференции · олимпиады · хакатоны
-          </div>
-          <h1>
-            Мероприятия <span className="gradient-text">без накладок</span>
+    <div className="landing">
+      <section className="landing-hero">
+        <Meteors count={6} />
+        <div className="hero-copy">
+          <span className="hero-kicker">
+            <span className="dot" /> EventFlow · ночная афиша
+          </span>
+          <h1 className="hero-title">
+            Мероприятия, которые <span className="accent">хочется посетить</span>
           </h1>
           <p className="hero-lead">
-            EventFlow собирает программу и регистрацию в одну систему.
-            Участник видит своё расписание и QR-билет, организатор — записи и посещаемость.
+            Программа, календарь, запись и QR-билеты — в одном потоке. Один профиль,
+            и весь вечер под контролем: от афиши до входа в зал.
           </p>
-          <div className="hero-cta">
+          <div className="hero-actions">
             <Link to="/program" className="btn btn-primary btn-lg">
               Смотреть программу <IconArrowRight size={17} />
             </Link>
-            {isAdmin ? (
-              <Link to="/admin" className="btn btn-ghost btn-lg">
-                Панель организатора
-              </Link>
-            ) : user ? (
-              <Link to="/schedule" className="btn btn-ghost btn-lg">
-                Моя программа
-              </Link>
-            ) : (
-              <Link to="/register/participant" className="btn btn-ghost btn-lg">
-                Записаться на мероприятие
-              </Link>
-            )}
+            <Link
+              to={isAdmin ? "/admin" : "/register/organizer"}
+              className="btn btn-ghost btn-lg"
+            >
+              {isAdmin ? "Создать мероприятие" : "Разместить мероприятие"}
+            </Link>
           </div>
+          <div className="hero-note">
+            <Nikita pose="think" size={26} />
+            Никита подскажет, где что лежит — он всегда на связи.
+          </div>
+        </div>
 
-          <div className="hero-stats">
-            <div>
-              <div className="hero-stat-value">{events.length ? new Set(events.map((e) => e.id)).size : 0}</div>
-              <div className="hero-stat-label">мероприятий в программе</div>
-            </div>
-            <div>
-              <div className="hero-stat-value">{totalActivities}</div>
-              <div className="hero-stat-label">активностей в расписании</div>
-            </div>
-            <div>
-              <div className="hero-stat-value">{emojiCount}</div>
-              <div className="hero-stat-label">эмодзи для реакций</div>
+        <div className="hero-visual">
+          <span className="orbit orbit-slow" aria-hidden="true" />
+          <span className="orbit orbit-fast" aria-hidden="true" />
+          <Meteors count={4} />
+          <div className="hero-mascot">
+            <div className="pixel-frame">
+              <Nikita pose="wave" size={320} eager hi alt="Никита — пиксельный енот-помощник" />
             </div>
           </div>
+          <span className="float-chip c1"><IconQr size={13} /> QR-билет</span>
+          <span className="float-chip c2"><IconCalendar size={13} /> расписание по дням</span>
+          <span className="float-chip c3"><IconSpark size={13} /> Никита онлайн</span>
+          <PixelSparkles />
         </div>
       </section>
 
-      <section className="section">
-        <div className="section-head">
-          <div>
-            <div className="eyebrow">Возможности</div>
-            <h2 style={{ marginTop: 6 }}>Всё, что нужно организатору</h2>
-          </div>
-          <Link to="/program" className="btn btn-ghost btn-sm">
-            Программа <IconArrowRight size={15} />
-          </Link>
+      <section className="hero-stats" aria-label="Статистика платформы">
+        <div className="hero-stat">
+          <div className="hero-stat-value"><NumberTicker value={totalEvents} /></div>
+          <div className="hero-stat-label">событий в афише</div>
         </div>
-
-        <div className="grid grid-3">
-          {FEATURES.map((f) => (
-            <div key={f.title} className="card">
-              <div
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 12,
-                  display: "grid",
-                  placeItems: "center",
-                  background: "var(--grad-accent-soft)",
-                  border: "1px solid var(--border-accent)",
-                  color: "#d9ccff",
-                  marginBottom: 14,
-                }}
-              >
-                {f.icon}
-              </div>
-              <h3 style={{ marginBottom: 6 }}>{f.title}</h3>
-              <div className="muted small">{f.text}</div>
-            </div>
-          ))}
+        <div className="hero-stat">
+          <div className="hero-stat-value"><NumberTicker value={totalActivities} /></div>
+          <div className="hero-stat-label">активностей в программе</div>
+        </div>
+        <div className="hero-stat">
+          <div className="hero-stat-value"><NumberTicker value={totalParticipants} /></div>
+          <div className="hero-stat-label">записей участников</div>
         </div>
       </section>
 
-      <section className="section">
-        <div className="section-head">
-          <div>
-            <div className="eyebrow">Ближайшее</div>
-            <h2 style={{ marginTop: 6 }}>Скоро в программе</h2>
-          </div>
-        </div>
+      <Marquee items={CATEGORIES} />
 
-        {loading ? (
-          <div className="grid grid-auto">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="skeleton" style={{ minHeight: 160 }} />
-            ))}
-          </div>
-        ) : events.length === 0 ? (
-          <div className="empty">
-            <div className="empty-icon">📭</div>
-            <div className="empty-title">Пока нет опубликованных мероприятий</div>
-            <div className="muted small">
-              Организатор публикует событие — и оно сразу появляется здесь.
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-auto">
-            {events.map((e) => (
-              <Link key={e.id} to={`/event/${e.id}`} className="card card-hover event-card">
-                <div className="event-card-cover" />
-                <div className="row" style={{ gap: 8 }}>
-                  <span className="badge badge-accent">{dateRange(e.starts_at, e.ends_at)}</span>
-                  {e.is_private ? <span className="badge">закрытое</span> : null}
-                </div>
-                <div className="event-card-title">{e.title}</div>
-                {e.description ? <div className="muted small clamp-2">{e.description}</div> : null}
-                <div className="event-meta">
-                  <IconPin size={15} /> {e.address || "Адрес уточняется"}
-                </div>
-                <div className="event-meta">
-                  <IconUsers size={15} /> {peopleLabel(
-                    e.days.reduce((s, d) => s + d.registered_total, 0),
-                  )} · {e.days_count} дн.
-                </div>
-                <div className="row" style={{ marginTop: "auto", paddingTop: 8 }}>
-                  <span className="map-link">
-                    Открыть <IconArrowRight size={14} />
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="section">
-        <div className="glass" style={{ padding: "clamp(28px, 4vw, 48px)" }}>
-          <div className="row between" style={{ alignItems: "center" }}>
-            <div style={{ maxWidth: 560 }}>
-              <h2>Готовы провести своё мероприятие?</h2>
-              <p className="muted" style={{ marginTop: 10, marginBottom: 0 }}>
-                Организатор получает залы с лимитами, план дня, участников со спец-ID,
-                лист ожидания, QR-вход и CSV-выгрузки для Excel.
+      <Reveal>
+        <section>
+          <div className="landing-section-head">
+            <div>
+              <span className="eyebrow">Что внутри</span>
+              <h2>Всё для события — на одном экране</h2>
+              <p>
+                От поиска и записи до отметки на входе и аналитики. Без таблиц,
+                переписок и потерянных списков.
               </p>
             </div>
-            <div className="row" style={{ gap: 10 }}>
-              {!isAdmin ? (
-                <Link to="/register/organizer" className="btn btn-primary btn-lg">
-                  Стать организатором
-                </Link>
-              ) : null}
+            <Link to="/program" className="subtle-link">Открыть программу</Link>
+          </div>
+
+          <div className="bento">
+            <article className="bento-card bento-wide">
+              <span className="bento-icon"><IconCalendar size={20} /></span>
+              <h3>Программа и расписание</h3>
+              <p>
+                События собраны по месяцам, внутри — дни и активности.
+                Видно время, место, свободные места и свои записи.
+              </p>
+              <div className="bento-visual mini-schedule" aria-hidden="true">
+                <span><b>09:00</b> Регистрация</span>
+                <span><b>10:00</b> Открытие</span>
+                <span><b>11:30</b> Воркшоп</span>
+                <span><b>13:00</b> Обед</span>
+                <span><b>15:00</b> Практика</span>
+                <span><b>17:00</b> Защита</span>
+              </div>
+            </article>
+
+            <article className="bento-card">
+              <span className="bento-icon"><IconGrid size={20} /></span>
+              <h3>Календарь</h3>
+              <p>Месяц, день и поиск по названию или адресу. Событие стоит в день начала.</p>
+              <div className="bento-visual"><MiniCalendar /></div>
+            </article>
+
+            <article className="bento-card">
+              <span className="bento-icon"><IconTicket size={20} /></span>
+              <h3>QR-билет</h3>
+              <p>Один код на все активности. Скачивается в SVG или PNG прямо из профиля.</p>
+              <div className="bento-visual"><MiniQr /></div>
+            </article>
+
+            <article className="bento-card">
+              <span className="bento-icon"><IconQr size={20} /></span>
+              <h3>Отметка входа</h3>
+              <p>Сканер камерой показывает крупное «ЕСТЬ» или «НЕТ» — без списков и ручного поиска.</p>
+              <div className="bento-visual"><span className="mini-verdict">ЕСТЬ · участник</span></div>
+            </article>
+
+            <article className="bento-card">
+              <span className="bento-icon"><IconChart size={20} /></span>
+              <h3>Аналитика</h3>
+              <p>Заполняемость по дням, популярные активности и выгрузки участников в CSV.</p>
+              <div className="bento-visual mini-bars" aria-hidden="true">
+                <i /><i /><i /><i /><i /><i /><i />
+              </div>
+            </article>
+
+            <article className="bento-card bento-full">
+              <span className="bento-icon"><IconUsers size={20} /></span>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <h3>Команда и Никита</h3>
+                <p>
+                  Роли организатора, менеджера и проверяющего. А если что-то непонятно —
+                  Никита подскажет, где искать нужный раздел.
+                </p>
+              </div>
+              <div className="mini-stack" aria-hidden="true">
+                <span className="avatar">А</span>
+                <span className="avatar">М</span>
+                <span className="avatar">К</span>
+              </div>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={openAssistant}>
+                Спросить Никиту <IconArrowRight size={14} />
+              </button>
+            </article>
+          </div>
+        </section>
+      </Reveal>
+
+      <Reveal>
+        <section className="landing-events" aria-label="Ближайшие мероприятия">
+          <div className="landing-section-head">
+            <div>
+              <span className="eyebrow">Афиша</span>
+              <h2>Ближайшие события</h2>
+              <p>Свежие события из программы. Нажмите на карточку, чтобы увидеть расписание.</p>
+            </div>
+            <Link to="/program" className="subtle-link">Все мероприятия</Link>
+          </div>
+          {loading ? (
+            <LoadingCards count={3} />
+          ) : events.length === 0 ? (
+            <EmptyState
+              title="Пока нет опубликованных мероприятий"
+              text="Новые события появятся здесь после публикации."
+              action={isAdmin ? <Link to="/admin" className="btn btn-primary">Открыть управление</Link> : undefined}
+            />
+          ) : (
+            <div className="grid grid-auto">
+              {events.map((event) => <EventCard key={event.id} event={event} />)}
+            </div>
+          )}
+        </section>
+      </Reveal>
+
+      <Reveal>
+        <section>
+          <div className="landing-section-head">
+            <div>
+              <span className="eyebrow">Как это работает</span>
+              <h2>Три шага до входа в зал</h2>
+            </div>
+            <Link to="/register/participant" className="subtle-link">Создать профиль</Link>
+          </div>
+          <div className="steps">
+            <article className="step">
+              <h3>Найдите событие</h3>
+              <p>Откройте программу или календарь. Фильтры по дате, месяцу и масштабу помогут сузить выбор.</p>
+            </article>
+            <article className="step">
+              <h3>Запишитесь одной кнопкой</h3>
+              <p>Запись оформляется на все активности мероприятия сразу. Места и лист ожидания видны на карточке.</p>
+            </article>
+            <article className="step">
+              <h3>Покажите QR на входе</h3>
+              <p>Билет лежит в «Моём расписании». Организатор сканирует код и видит «ЕСТЬ» без задержек.</p>
+            </article>
+          </div>
+        </section>
+      </Reveal>
+
+      <Reveal>
+        <section className="organizer-cta">
+          <div className="organizer-cta-copy">
+            <span className="eyebrow">Организаторам</span>
+            <h2>Соберите событие без таблиц и чатов</h2>
+            <p>
+              Программа по дням, аудитории, команда с ролями, лимиты и выгрузки —
+              в одной панели. Участники видят только актуальные данные.
+            </p>
+            <ul className="cta-list">
+              <li>План дня и активности по времени</li>
+              <li>Роли: организатор, менеджер, проверяющий</li>
+              <li>Лимиты и лист ожидания</li>
+              <li>Выгрузки участников и расписания</li>
+            </ul>
+            <div className="hero-actions">
+              <Link
+                to={isAdmin ? "/admin" : "/register/organizer"}
+                className="btn btn-primary"
+              >
+                {isAdmin ? "Перейти в панель" : "Стать организатором"} <IconArrowRight size={16} />
+              </Link>
+              <button type="button" className="btn btn-ghost" onClick={openAssistant}>
+                <IconSearch size={16} /> Как это устроено
+              </button>
             </div>
           </div>
-        </div>
-      </section>
+          <div className="organizer-cta-art">
+            <Nikita pose="happy" size={240} hi />
+          </div>
+        </section>
+      </Reveal>
+
+      <Reveal>
+        <section className="faq" aria-label="Частые вопросы">
+          <div className="landing-section-head">
+            <div>
+              <span className="eyebrow">Вопросы</span>
+              <h2>Коротко о главном</h2>
+            </div>
+          </div>
+          <details>
+            <summary>Нужен ли аккаунт, чтобы смотреть программу?</summary>
+            <p>Нет. Программа и календарь открыты всем. Аккаунт нужен для записи, личного расписания и QR-билета.</p>
+          </details>
+          <details>
+            <summary>Как работает запись на мероприятие?</summary>
+            <p>На странице события одна кнопка записывает на все активности. Если мест нет, срабатывает лимит мероприятия.</p>
+          </details>
+          <details>
+            <summary>Где найти QR-билет?</summary>
+            <p>В разделе «Моё расписание» или в профиле. Код можно сохранить в SVG или PNG и показать на входе.</p>
+          </details>
+          <details>
+            <summary>Можно ли отменить участие?</summary>
+            <p>Да, на странице мероприятия есть «Отменить участие». Записи на активности удаляются, места освобождаются.</p>
+          </details>
+          <details>
+            <summary>Кто такой Никита?</summary>
+            <p>Пиксельный енот и помощник по интерфейсу. Он подсказывает, где находятся программа, календарь, запись и панель организатора.</p>
+          </details>
+        </section>
+      </Reveal>
+
+      <Reveal>
+        <section className="landing-close">
+          <Nikita pose="idle" size={86} />
+          <h2>Найдите свой следующий вечер</h2>
+          <p>Откройте афишу — дальше всё займёт пару кликов. Никита будет рядом.</p>
+          <div className="hero-actions">
+            <Link to="/program" className="btn btn-primary btn-lg">
+              Перейти к программе <IconArrowRight size={17} />
+            </Link>
+            <Link to="/calendar" className="btn btn-ghost btn-lg">
+              <IconCalendar size={17} /> Календарь
+            </Link>
+          </div>
+        </section>
+      </Reveal>
     </div>
   );
 }
+
+
+
+

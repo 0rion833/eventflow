@@ -7,8 +7,6 @@ import { api } from "../api/client";
 import type { UserProfilePublic } from "../api/types";
 import { useAuth } from "../state/AuthContext";
 import { useToast } from "../state/ToastContext";
-import { THEMES, getTheme, setTheme, subscribeTheme } from "../state/theme";
-import type { Theme } from "../state/theme";
 import { EmptyState, Field, PageHead, Spinner } from "../components/ui";
 import { QrModal } from "../components/QrModal";
 import {
@@ -221,8 +219,6 @@ export function ProfilePage() {
             </div>
           )}
 
-          {isOwn ? <ThemePanel /> : null}
-
           <div className="panel">
             <h3 style={{ marginBottom: 10, fontSize: 17 }}>Как найти профиль</h3>
             <div className="muted small">
@@ -366,39 +362,6 @@ function ProfileEditor({
         </button>
       </div>
     </form>
-  );
-}
-
-/** Выбор темы: цвета и фон меняются сразу, выбор живёт в localStorage. */
-function ThemePanel() {
-  const [theme, setThemeState] = useState<Theme>(() => getTheme());
-
-  useEffect(() => subscribeTheme(setThemeState), []);
-
-  return (
-    <div className="panel">
-      <h3 style={{ marginBottom: 6, fontSize: 17 }}>Тема оформления</h3>
-      <div className="muted small" style={{ marginBottom: 12 }}>
-        Меняет цвета и фон всего сайта. Выбор сохраняется в этом браузере.
-      </div>
-      <div className="theme-grid">
-        {THEMES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`theme-card${theme === item.id ? " active" : ""}`}
-            onClick={() => {
-              setTheme(item.id);
-              setThemeState(item.id);
-            }}
-          >
-            <span className="theme-swatch" style={{ background: item.swatch }} />
-            <span className="theme-name">{item.name}</span>
-            <span className="theme-hint">{item.hint}</span>
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 

@@ -1,4 +1,4 @@
-"""Команда мероприятия: менеджеры программы и проверяющие QR."""
+﻿"""Команда мероприятия: менеджеры программы и проверяющие QR."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
@@ -68,10 +68,10 @@ def add_staff(
             "Пользователь с таким e-mail не зарегистрирован",
         )
     if target.id == user.id:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Вы владелец мероприятия")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Вы владелец мероприятия")
     if target.role == "guest":
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
             "Гость не может быть в команде — нужен аккаунт участника",
         )
 

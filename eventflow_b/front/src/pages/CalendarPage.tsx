@@ -1,22 +1,22 @@
 // «Календарь» — месяц мероприятий.
 //
-// Мероприятие показывается в ДЕНЬ НАЧАЛА: если оно идёт 9–12 ноября, в
-// календаре оно стоит 9-го, а не растянуто на четыре клетки. Сколько дней
-// внутри — видно в карточке и на странице мероприятия.
+// Мероприятие показывается в КАЖДОМ дне своего диапазона: если оно идёт
+// 9–12 ноября, оно отмечено 9, 10, 11 и 12-го. Это же поведение проверяет
+// dayInRange/countOn в lib/calendar.ts.
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 import type { EventItem } from "../api/types";
 import { EventCard } from "../components/EventCard";
-import { filterEvents, localISO, monthGrid } from "../lib/calendar";
+import { countOn, dayInRange, filterEvents, localISO, monthGrid } from "../lib/calendar";
 import { dayTitle } from "../lib/format";
 import { EmptyState, PageHead, Spinner } from "../components/ui";
 import { IconChevronRight, IconSearch } from "../components/Icons";
 
 const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
-/** День начала мероприятия в локальной дате. */
-function startsOn(event: EventItem, iso: string): boolean {
-  return localISO(new Date(event.starts_at)) === iso;
+/** Мероприятие попадает в каждый день своего диапазона, а не только в старт. */
+function eventOnDay(event: EventItem, iso: string): boolean {
+  return dayInRange(event.starts_at, event.ends_at, iso);
 }
 
 export function CalendarPage() {
@@ -34,8 +34,29 @@ export function CalendarPage() {
   useEffect(() => {
     let alive = true;
     api
-      .listEvents({ limit: 100 })
-      .then((list) => alive && setEvents(list))
+      .listEvents({ limit: 200 })
+      .then((list) => {
+        if (!alive) return;
+        setEvents(list);
+        // Если в текущем месяце событий нет (например, все в будущем году),
+        // сразу открываем ближайший месяц с мероприятиями — иначе календарь
+        // выглядит пустым, хотя программа заполнена.
+        const now = new Date();
+        const hasCurrent = list.some((e) => {
+          const start = new Date(e.starts_at);
+          const end = new Date(e.ends_at);
+          const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+          const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+          return end >= monthStart && start <= monthEnd;
+        });
+        if (!hasCurrent && list.length > 0) {
+          const next = list.find((e) => new Date(e.ends_at) >= now) ?? list[list.length - 1];
+          const target = new Date(next.starts_at);
+          target.setHours(0, 0, 0, 0);
+          setCursor(target);
+          setSelected(localISO(target));
+        }
+      })
       .catch((e) => alive && setError(e instanceof Error ? e.message : "Не удалось загрузить календарь"))
       .finally(() => alive && setLoading(false));
     return () => {
@@ -45,7 +66,7 @@ export function CalendarPage() {
 
   const grid = useMemo(() => monthGrid(cursor), [cursor]);
   const todaysEvents = useMemo(
-    () => events.filter((e) => startsOn(e, selected)),
+    () => events.filter((e) => eventOnDay(e, selected)),
     [events, selected],
   );
   const visible = useMemo(() => filterEvents(todaysEvents, query), [todaysEvents, query]);
@@ -72,7 +93,7 @@ export function CalendarPage() {
       <PageHead
         eyebrow="Календарь"
         title="Месяц мероприятий"
-        lead="Мероприятие стоит в календаре в день начала: если оно идёт несколько дней, это указано внутри карточки и на его странице."
+        lead="Многодневное мероприятие отмечено в каждом дне своего проведения. Выберите день, чтобы увидеть карточки."
         actions={
           <div className="row" style={{ gap: 6 }}>
             <button className="btn btn-ghost btn-sm" onClick={() => move(-1)} aria-label="Предыдущий месяц">
@@ -126,7 +147,7 @@ export function CalendarPage() {
         {grid.map((day, index) => {
           if (!day) return <div key={`empty-${index}`} className="cal-cell empty" aria-hidden="true" />;
           const iso = localISO(day);
-          const count = events.filter((e) => startsOn(e, iso)).length;
+          const count = countOn(events, iso);
           const isToday = iso === today;
           const isSelected = iso === selected;
           return (

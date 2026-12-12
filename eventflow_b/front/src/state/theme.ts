@@ -83,10 +83,10 @@ export const THEMES: ThemePreset[] = [
   },
   {
     id: "pixel",
-    name: "Пиксельная",
-    hint: "Тёмный космос, пиксельные звёзды",
+    name: "Pixel Night",
+    hint: "Графит, лаванда и пиксельные детали",
     backdrop: "pixel",
-    swatch: "linear-gradient(135deg, #22d3ee, #a78bfa)",
+    swatch: "linear-gradient(135deg, #7563ad, #c0adef)",
   },
   {
     id: "campfire",
@@ -107,7 +107,7 @@ export function getTheme(): Theme {
   } catch {
     /* приватный режим */
   }
-  return "aurora";
+  return "pixel";
 }
 
 export function luminance(hex: string): number {

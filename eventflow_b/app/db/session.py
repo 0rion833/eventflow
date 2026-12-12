@@ -59,6 +59,10 @@ if _is_sqlite:
             cursor.execute("PRAGMA busy_timeout=30000")
             cursor.execute("PRAGMA synchronous=NORMAL")
             cursor.execute("PRAGMA foreign_keys=ON")
+            # Кэш страниц и mmap: чтения идут из памяти, а не с диска.
+            cursor.execute("PRAGMA cache_size=-65536")       # ~64 МБ page cache
+            cursor.execute("PRAGMA mmap_size=268435456")     # 256 МБ memory-map
+            cursor.execute("PRAGMA temp_store=MEMORY")       # временные таблицы в RAM
         finally:
             cursor.close()
 

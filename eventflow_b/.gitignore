@@ -4,7 +4,7 @@ venv/
 __pycache__/
 *.pyc
 .env
-data/*.db
+data/
 .pytest_cache/
 *.log
 
@@ -12,6 +12,11 @@ data/*.db
 node_modules/
 front/dist/
 *.tsbuildinfo
+
+# Альтернативные/старые варианты фронта — не деплоим
+front_harbor/
+front_legacy/
+front_redesign_v1/
 
 # не коммитим личные секреты (резервные коды, ключи)
 Backup-codes-*.txt

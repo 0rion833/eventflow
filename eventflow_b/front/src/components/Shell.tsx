@@ -1,47 +1,40 @@
-// Каркас приложения: слева постоянное меню на десктопе, сверху компактная
-// панель на телефоне. Ссылки и действия одинаковые в обоих вариантах.
+// Минимальный каркас EventFlow.
+// ПК: сайдбар с навигацией. Телефон: только нижняя панель; сверху — бренд,
+// «Войти» и Никита. Никаких дублирующих меню и футера.
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../state/AuthContext";
-import { AmbientBackground } from "./AmbientBackground";
 import {
-  BACKDROP_LABELS,
-  getBackdrop,
-  nextBackdrop,
-  setBackdrop,
-  subscribeBackdrop,
-} from "../state/backdrop";
-import {
-  LogoMark,
-  IconMenu,
-  IconX,
-  IconLogout,
-  IconTicket,
+  IconCalendar,
   IconChart,
-  IconShield,
+  IconGrid,
+  IconLogout,
+  IconMenu,
   IconQr,
-  IconUser,
   IconSpark,
+  IconTicket,
+  IconUser,
 } from "./Icons";
+import { EventFlowAssistant } from "./EventFlowAssistant";
+import { Nikita } from "./Nikita";
+import { openAssistant } from "./magic";
 
 function initials(name?: string | null, fallback = "EF") {
   const source = (name || "").trim();
   if (!source) return fallback;
-  const parts = source.split(/\s+/).slice(0, 2);
-  return parts.map((p) => p[0]?.toUpperCase() ?? "").join("") || fallback;
+  return source.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || fallback;
 }
 
 export function Shell({ children }: { children: ReactNode }) {
   const { user, isAdmin, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [backdrop, setBackdropState] = useState(getBackdrop());
   const location = useLocation();
   const navigate = useNavigate();
-
-  // Менеджеры и проверяющие тоже ведут мероприятия, хотя их глобальная роль — user.
   const [hasManaged, setHasManaged] = useState(false);
+
+  // Менеджеры и проверяющие могут управлять своими мероприятиями при роли user.
   useEffect(() => {
     let alive = true;
     if (!user) {
@@ -52,107 +45,93 @@ export function Shell({ children }: { children: ReactNode }) {
       setHasManaged(true);
       return;
     }
-    api
-      .myEvents({ limit: 1 })
+    api.myEvents({ limit: 1 })
       .then((list) => alive && setHasManaged(list.length > 0))
       .catch(() => alive && setHasManaged(false));
-    return () => {
-      alive = false;
-    };
+    return () => { alive = false; };
   }, [user?.id, isAdmin]);
 
   const showOrganizer = isAdmin || hasManaged;
 
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [location.pathname]);
+  useEffect(() => setMenuOpen(false), [location.pathname]);
 
-  useEffect(() => subscribeBackdrop(setBackdropState), []);
-
-  const cycleBackdrop = () => {
-    const next = nextBackdrop();
-    setBackdrop(next);
-    setBackdropState(next);
-  };
-
-  const links = (
+  const mainLinks = (
     <>
+      <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+        <IconSpark size={17} /><span>Главная</span>
+      </NavLink>
       <NavLink to="/program" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-        Программа
+        <IconCalendar size={17} /><span>Программа</span>
       </NavLink>
       <NavLink to="/calendar" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-        Календарь
+        <IconGrid size={17} /><span>Календарь</span>
       </NavLink>
       {user && !isAdmin ? (
         <NavLink to="/schedule" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-          Моя программа
-        </NavLink>
-      ) : null}
-      {showOrganizer ? (
-        <NavLink to="/admin" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-          Организатору
+          <IconTicket size={17} /><span>Моё расписание</span>
         </NavLink>
       ) : null}
     </>
   );
 
-  const userActions = user ? (
+  const orgLinks = showOrganizer ? (
     <>
-      <button className="side-menu-item" onClick={() => navigate("/profile")}>
-        <IconUser size={16} /> Мой профиль
-      </button>
-      {user && !isAdmin ? (
-        <button className="side-menu-item" onClick={() => navigate("/schedule")}>
-          <IconTicket size={16} /> Моя программа
-        </button>
-      ) : null}
-      {showOrganizer ? (
+      <NavLink to="/admin" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+        <IconChart size={17} /><span>Мероприятия</span>
+      </NavLink>
+      <NavLink to="/check-in" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+        <IconQr size={17} /><span>Отметка присутствия</span>
+      </NavLink>
+    </>
+  ) : null;
+
+  const links = (
+    <>
+      <div className="nav-group-label">Навигация</div>
+      {mainLinks}
+      {orgLinks ? (
         <>
-          <button className="side-menu-item" onClick={() => navigate("/admin")}>
-            <IconChart size={16} /> Мои мероприятия
-          </button>
-          <button className="side-menu-item" onClick={() => navigate("/check-in")}>
-            <IconQr size={16} /> QR-вход
-          </button>
+          <div className="nav-group-label nav-group-spaced">Организация</div>
+          {orgLinks}
         </>
       ) : null}
-      <button
-        className="side-menu-item"
-        onClick={() => {
-          logout();
-          navigate("/");
-        }}
-      >
+    </>
+  );
+
+  const accountActions = user ? (
+    <>
+      <button className="side-menu-item" onClick={() => navigate("/profile")}>
+        <IconUser size={16} /> Профиль
+      </button>
+      <button className="side-menu-item" onClick={() => { logout(); navigate("/"); }}>
         <IconLogout size={16} /> Выйти
       </button>
     </>
   ) : (
     <>
-      <Link to="/login" className="side-menu-item">
-        <IconUser size={16} /> Войти
-      </Link>
-      <Link to="/register/participant" className="side-menu-item">
-        <IconShield size={16} /> Регистрация
-      </Link>
+      <Link to="/login" className="side-menu-item"><IconUser size={16} /> Войти</Link>
+      <Link to="/register/participant" className="side-menu-item"><IconTicket size={16} /> Регистрация</Link>
     </>
+  );
+
+  const brand = (
+    <Link to="/" className="brand" aria-label="EventFlow — на главную">
+      <span className="brand-mark"><Nikita pose="idle" size={36} eager /></span>
+      <span className="brand-copy">
+        <span className="brand-name">EventFlow</span>
+        <span className="brand-tag">night arcade</span>
+      </span>
+    </Link>
   );
 
   return (
     <>
-      <AmbientBackground />
+      <EventFlowAssistant />
       <div className="app">
         <aside className="sidebar">
-          <Link to="/" className="brand side-brand" aria-label="EventFlow — на главную">
-            <span className="brand-mark">
-              <LogoMark />
-            </span>
-            EventFlow
-          </Link>
-
-          <nav className="side-nav">{links}</nav>
-
+          {brand}
+          <nav className="side-nav" aria-label="Основная навигация">{links}</nav>
           <div className="side-spacer" />
-
           {user ? (
             <div className="side-user">
               {user.avatar_url ? (
@@ -160,76 +139,69 @@ export function Shell({ children }: { children: ReactNode }) {
               ) : (
                 <span className="avatar">{initials(user.full_name || user.username)}</span>
               )}
-              <div style={{ minWidth: 0 }}>
-                <div className="small strong side-user-name">
-                  {user.full_name || user.username}
-                </div>
-                <div className="tiny faint mono">{user.public_code || `ID-${user.id}`}</div>
+              <div className="side-user-copy">
+                <div className="small strong side-user-name">{user.full_name || user.username}</div>
+                <div className="tiny mono">{user.public_code || `ID-${user.id}`}</div>
               </div>
             </div>
           ) : null}
-
-          <div className="side-menu">{userActions}</div>
-
-          <button
-            className="bg-toggle side-bg"
-            onClick={cycleBackdrop}
-            title={`Фон: ${BACKDROP_LABELS[backdrop]}. Нажмите, чтобы сменить`}
-            aria-label="Сменить фон"
-          >
-            <IconSpark size={15} />
-            <span className="bg-toggle-label">{BACKDROP_LABELS[backdrop]}</span>
-          </button>
+          <div className="side-menu">{accountActions}</div>
         </aside>
 
         <div className="app-body">
           <header className="topbar">
-            <Link to="/" className="brand" aria-label="EventFlow — на главную">
-              <span className="brand-mark">
-                <LogoMark />
-              </span>
-              EventFlow
-            </Link>
+            {brand}
             <div className="topbar-actions">
-              <button className="bg-toggle" onClick={cycleBackdrop} aria-label="Сменить фон">
-                <IconSpark size={15} />
-              </button>
-              <button
-                className="burger"
-                aria-label={menuOpen ? "Закрыть меню" : "Открыть меню"}
-                onClick={() => setMenuOpen((v) => !v)}
-              >
-                {menuOpen ? <IconX size={18} /> : <IconMenu size={18} />}
+              <button type="button" className="topbar-assistant" onClick={openAssistant}>
+                <Nikita pose="wave" size={24} />
+                <span>Никита</span>
               </button>
             </div>
           </header>
 
+          {/* «Ещё» открывает только то, чего нет в нижней панели. */}
           {menuOpen ? (
             <div className="mobile-menu open">
-              <nav className="mobile-links">{links}</nav>
-              <div className="side-menu">{userActions}</div>
-              <button className="bg-toggle" onClick={cycleBackdrop}>
-                <IconSpark size={15} />
-                <span className="bg-toggle-label">{BACKDROP_LABELS[backdrop]}</span>
-              </button>
+              {orgLinks ? (
+                <nav className="mobile-links" aria-label="Организация">{orgLinks}</nav>
+              ) : null}
+              <div className="side-menu">{accountActions}</div>
             </div>
           ) : null}
 
-          <main className="page">
-            <div className="container">{children}</div>
-          </main>
+          <main className="page"><div className="container">{children}</div></main>
 
-          <footer className="footer">
-            <div className="container footer-inner">
-              <div className="footer-links" style={{ marginLeft: "auto" }}>
-                {!user ? (
-                  <Link to="/login">Войти</Link>
-                ) : !isAdmin ? (
-                  <Link to="/schedule">Моя программа</Link>
-                ) : null}
-              </div>
-            </div>
-          </footer>
+          <nav className="mobile-dock dock" aria-label="Быстрая навигация">
+            <NavLink to="/" end className={({ isActive }) => `dock-item${isActive ? " active" : ""}`}>
+              <IconSpark size={20} /><span>Главная</span>
+            </NavLink>
+            <NavLink to="/program" className={({ isActive }) => `dock-item${isActive ? " active" : ""}`}>
+              <IconCalendar size={20} /><span>Программа</span>
+            </NavLink>
+            <NavLink to="/calendar" className={({ isActive }) => `dock-item${isActive ? " active" : ""}`}>
+              <IconGrid size={20} /><span>Календарь</span>
+            </NavLink>
+            {user ? (
+              <NavLink to="/schedule" className={({ isActive }) => `dock-item${isActive ? " active" : ""}`}>
+                <IconTicket size={20} /><span>Билеты</span>
+              </NavLink>
+            ) : (
+              <NavLink to="/login" className={({ isActive }) => `dock-item${isActive ? " active" : ""}`}>
+                <IconUser size={20} /><span>Войти</span>
+              </NavLink>
+            )}
+            {showOrganizer || user ? (
+              <button
+                type="button"
+                className={`dock-item${menuOpen ? " active" : ""}`}
+                onClick={() => setMenuOpen((value) => !value)}
+                aria-expanded={menuOpen}
+                aria-label="Ещё"
+              >
+                <IconMenu size={20} /><span>Ещё</span>
+              </button>
+            ) : null}
+          </nav>
         </div>
       </div>
     </>

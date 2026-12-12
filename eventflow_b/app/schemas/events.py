@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models import EVENT_SCALES, EVENT_STAFF_ROLES, SCALE_LIMITS, SCALE_NAMES, VENUE_LIMITS
 from app.schemas.auth import UserPublic
@@ -20,6 +20,9 @@ class EventCreate(BaseModel):
     # Ограничение длины: без него в колонку Text можно положить мегабайты.
     description: str | None = Field(default=None, max_length=5000)
     address: str | None = Field(default=None, max_length=255)  # улица/площадка
+    # Координаты площадки (необязательно): карта и расстояние участников.
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     starts_at: datetime
     ends_at: datetime
     is_private: bool = False
@@ -34,11 +37,19 @@ class EventCreate(BaseModel):
             raise ValueError(f"Масштаб: {', '.join(EVENT_SCALES)}")
         return value
 
+    @model_validator(mode="after")
+    def _both_coords(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Укажите обе координаты: latitude и longitude")
+        return self
+
 
 class EventUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=3, max_length=180)
     description: str | None = Field(default=None, max_length=5000)
     address: str | None = Field(default=None, max_length=255)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     is_published: bool | None = None
@@ -51,6 +62,12 @@ class EventUpdate(BaseModel):
         if value is not None and value not in EVENT_SCALES:
             raise ValueError(f"Масштаб: {', '.join(EVENT_SCALES)}")
         return value
+
+    @model_validator(mode="after")
+    def _both_coords(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Укажите обе координаты: latitude и longitude")
+        return self
 
 
 class IcsImportRequest(BaseModel):
@@ -85,6 +102,8 @@ class EventRead(BaseModel):
     title: str
     description: str | None
     address: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
     maps_url: str | None = None  # готовая ссылка на Яндекс.Карты по адресу
     starts_at: datetime
     ends_at: datetime

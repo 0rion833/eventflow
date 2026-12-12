@@ -23,19 +23,18 @@ export function LoadingCards({ count = 3 }: { count?: number }) {
 }
 
 export function EmptyState({
-  icon = "🗓",
   title,
   text,
   action,
 }: {
-  icon?: string;
+  icon?: React.ReactNode;
   title: string;
   text?: string;
   action?: React.ReactNode;
 }) {
   return (
     <div className="empty">
-      <div className="empty-icon">{icon}</div>
+      <img className="empty-raccoon" src="/nikita/sad-hi.png" alt="" width={104} height={104} loading="lazy" />
       <div className="empty-title">{title}</div>
       {text ? <div className="muted small" style={{ maxWidth: 460, margin: "0 auto 14px" }}>{text}</div> : null}
       {action}

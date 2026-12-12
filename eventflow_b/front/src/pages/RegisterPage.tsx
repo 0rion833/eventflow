@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../state/AuthContext";
 import { AuthArt } from "./LoginPage";
-import { IconArrowRight, LogoMark } from "../components/Icons";
+import { IconArrowRight } from "../components/Icons";
+import { Nikita } from "../components/Nikita";
 
 const USERNAME_RE = /^[a-zA-Z0-9_.-]{3,32}$/;
 
@@ -15,9 +16,12 @@ function Shell({ children }: { children: ReactNode }) {
         <div className="auth-card">
           <Link to="/" className="brand" style={{ marginBottom: 28 }}>
             <span className="brand-mark">
-              <LogoMark />
+              <Nikita pose="idle" size={30} />
             </span>
-            EventFlow
+            <span className="brand-copy">
+              <span className="brand-name">EventFlow</span>
+              <span className="brand-tag">night arcade</span>
+            </span>
           </Link>
           {children}
         </div>

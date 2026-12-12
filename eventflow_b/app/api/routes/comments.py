@@ -1,4 +1,4 @@
-"""Комментарии под мероприятием.
+﻿"""Комментарии под мероприятием.
 
 Правила:
 - читать может тот, кому видно мероприятие (закрытое — по токену);
@@ -78,7 +78,7 @@ def create_comment(
     event = _visible_event(db, event_id, user, access_token)
     text = body.text.strip()
     if not text:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Комментарий пустой")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Комментарий пустой")
 
     comment = Comment(event_id=event_id, user_id=user.id, text=text)
     db.add(comment)

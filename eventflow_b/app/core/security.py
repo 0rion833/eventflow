@@ -90,6 +90,59 @@ def decode_access_token(token: str) -> Optional[dict[str, Any]]:
         return None
 
 
+# ── Service-токены (ИИ-ассистент) ──────────────────────────────────────
+
+def create_service_token(
+    subject: int,
+    role: str,
+    scopes: list[str],
+    expires_at: datetime,
+    jti: str | None = None,
+) -> str:
+    """Токен для сервисного аккаунта ИИ (role="assistant").
+
+    Отличие от пользовательского JWT: payload содержит `scope` (список прав),
+    `role` из допустимого набора ролей ИИ, версию `ver` (позволяет отозвать
+    все токены сменой ASSISTANT_TOKEN_VERSION) и `jti` (точечный отзыв).
+    Подписывается тем же SECRET_KEY, поэтому выдать себе write-токен без
+    секрета нельзя.
+    """
+    payload = {
+        "sub": str(subject),
+        "role": "assistant",  # тип токена: сервисный, а не пользовательский
+        "ai_role": role,      # organizer / participant / guest — контекст ИИ
+        "scope": scopes,
+        "ver": settings.assistant_token_version,
+        "jti": jti or secrets.token_hex(8),
+        "iat": datetime.now(timezone.utc),
+        "exp": expires_at,
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
+
+
+def decode_service_token(token: str) -> Optional[dict[str, Any]]:
+    """Проверить service-токен ИИ: подпись, срок, роль assistant и версию.
+
+    Пользовательские JWT (role != assistant и без scope) сюда не подойдут:
+    возвращаем None → 401. Токены со старой версией отзываются разом.
+    """
+    try:
+        data = jwt.decode(
+            token,
+            settings.secret_key,
+            algorithms=[ALGORITHM],
+            options={"require": ["exp", "sub"]},
+            leeway=_JWT_LEEWAY,
+        )
+    except jwt.PyJWTError:
+        return None
+    if data.get("role") != "assistant":
+        return None
+    if data.get("ver") != settings.assistant_token_version:
+        return None
+    return data
+
+
 # ── hex-токен приватного мероприятия (не хранится в БД) ─────────────────
 
 def event_access_token(event_id: int) -> str:

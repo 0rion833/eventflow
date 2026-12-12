@@ -1,4 +1,4 @@
-// Единая точка доступа к бекенду EventFlow (FastAPI, /api/v1).
+﻿// Единая точка доступа к бекенду EventFlow (FastAPI, /api/v1).
 // Токен лежит в localStorage, каждая ошибка приходит как ApiError с текстом
 // из `detail` — этот текст показывается пользователю как есть.
 
@@ -7,18 +7,25 @@ import type {
   AnalyticsActivityRow,
   Block,
   BlockKind,
+  ChatHistory,
+  ChatReply,
+  ChatStatus,
   CheckInResult,
   Comment,
   CommentList,
   EmojiCatalog,
   EventAnalytics,
   EventInvite,
+  EventLocations,
   EventStaffMember,
   CopyDayResult,
   EventItem,
   EventScale,
   IcsImportResult,
+  LocationShareResult,
+  MyLocation,
   MyScheduleEntry,
+  NearbyEvents,
   Participant,
   ProfileQrInfo,
   ProfileUpdate,
@@ -189,7 +196,11 @@ const patch = (path: string, data?: unknown) =>
     method: "PATCH",
     body: data === undefined ? undefined : JSON.stringify(data),
   });
-
+const put = (path: string, data?: unknown) =>
+  request(path, {
+    method: "PUT",
+    body: data === undefined ? undefined : JSON.stringify(data),
+  });
 const del = (path: string) => request<void>(path, { method: "DELETE" });
 
 export const api = {
@@ -232,6 +243,8 @@ export const api = {
     title: string;
     description?: string | null;
     address?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
     starts_at: string;
     ends_at: string;
     is_private?: boolean;
@@ -386,6 +399,33 @@ export const api = {
   participants: (activityId: number) =>
     request<Participant[]>(`/activities/${activityId}/registrations`),
 
+  // ── Геопозиция (только по кнопке пользователя, с согласием) ───────────
+  shareLocation: (
+    eventId: number,
+    latitude: number,
+    longitude: number,
+    accuracy?: number | null,
+  ) =>
+    post(`/events/${eventId}/location`, {
+      latitude,
+      longitude,
+      accuracy: accuracy ?? null,
+    }) as Promise<LocationShareResult>,
+  deleteMyLocation: (eventId: number) => del(`/events/${eventId}/location`),
+  eventLocations: (eventId: number) =>
+    request<EventLocations>(`/events/${eventId}/locations`),
+
+  // «Моя геопозиция» для рекомендаций: хранится отдельно, организаторам не видна.
+  saveMyLocation: (latitude: number, longitude: number, accuracy?: number | null) =>
+    put("/users/me/location", {
+      latitude,
+      longitude,
+      accuracy: accuracy ?? null,
+    }) as Promise<MyLocation>,
+  myLocation: () => request<MyLocation>("/users/me/location"),
+  forgetMyLocation: () => del("/users/me/location"),
+  nearbyEvents: (limit = 10) => request<NearbyEvents>(`/events/nearby${qs({ limit })}`),
+
   // ── Комментарии под мероприятием ──────────────────────────────────────
   comments: (
     eventId: number,
@@ -432,6 +472,17 @@ export const api = {
   // ── Аналитика ─────────────────────────────────────────────────────────
   analytics: (eventId: number) => request<EventAnalytics>(`/events/${eventId}/analytics`),
 
+  // ── ИИ-помощник ───────────────────────────────────────────────────────
+  chatStatus: () => request<ChatStatus>("/chat/status"),
+  chatHistory: (eventId?: number | null) =>
+    request<ChatHistory>(`/chat/history${qs({ event_id: eventId ?? undefined })}`),
+  chatAsk: (message: string, eventId?: number | null, save = true) =>
+    post("/chat/ask", { message, event_id: eventId ?? null, save }) as Promise<ChatReply>,
+  clearChatHistory: (eventId?: number | null) =>
+    request<void>(`/chat/history${qs({ event_id: eventId ?? undefined })}`, {
+      method: "DELETE",
+    }),
+
   // ── Служебное ─────────────────────────────────────────────────────────
   health: () => request<{ status: string; app: string; version: string }>("/health"),
 };
@@ -441,3 +492,4 @@ export type { AnalyticsActivityRow };
 export function publicCode(user?: User | null) {
   return user?.public_code || (user ? `ID-${user.id}` : "");
 }
+
